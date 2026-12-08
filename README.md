@@ -9,7 +9,7 @@ Nested, Host-persisted, display-only folders for the DeepSeek Harness sidebar.
 I built this so you can organize flat Workspaces into folders, file each Workspace's Sessions into their own folders, give either an icon and accent colour, and see live activity rolled up onto collapsed folders. Nothing on disk is renamed or moved, and deleting a folder promotes its subfolders and unfiles its members.
 
 <p align="center">
-  <img src="screenshot1.png" alt="Workspaces sidebar with search bar and workspace rows" valign="top">
+  <img src="screenshot1.png" alt="Workspaces sidebar with folders and nested workspaces" valign="top">
   <img src="screenshot2.png" alt="Icon and accent color picker opened on a workspace row" valign="top">
 </p>
 
