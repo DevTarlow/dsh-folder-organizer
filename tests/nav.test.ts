@@ -1,0 +1,50 @@
+/**
+ * Navigation tests: the workspace-directory opener's request shape and its
+ * failure paths, exercised over a partial client context.
+ */
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { createNav } from '../src/client/nav.ts'
+
+/** One recorded open request. */
+interface OpenRequest {
+  readonly path: string
+}
+
+/** A client context whose only service is a fake Remote namespace. */
+function contextWith(remote: unknown): Parameters<typeof createNav>[0] {
+  return { get: (name: string) => (name === 'remote' ? remote : undefined) } as unknown as Parameters<typeof createNav>[0]
+}
+
+describe('openInFileManager', () => {
+  it('asks the Host to open the directory itself', async () => {
+    const requests: OpenRequest[] = []
+    const nav = createNav(contextWith({
+      session: {
+        openWorkspacePath: async (request: OpenRequest) => {
+          requests.push(request)
+          return { ok: true, value: { opened: true } }
+        },
+      },
+    }))
+    await nav.openInFileManager('/work/project')
+    assert.deepEqual(requests, [{ path: '/work/project' }])
+  })
+
+  it('rejects with the Host failure so the region can report it', async () => {
+    const nav = createNav(contextWith({
+      session: {
+        openWorkspacePath: async () => ({
+          ok: false,
+          error: { code: 'gateway/bad-request', message: 'Path has no verified Host path' },
+        }),
+      },
+    }))
+    await assert.rejects(() => nav.openInFileManager('/work/gone'), /gateway\/bad-request: Path has no verified Host path/)
+  })
+
+  it('rejects when the Remote namespace or its opener is absent', async () => {
+    await assert.rejects(() => createNav(contextWith(undefined)).openInFileManager('/work/project'), /cannot open local paths/)
+    await assert.rejects(() => createNav(contextWith({ session: {} })).openInFileManager('/work/project'), /cannot open local paths/)
+  })
+})

@@ -366,6 +366,17 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
   const workspaceMenu = useCallback((node: WorkspaceNode): MenuAction[] => [
     { id: 'new-session', label: t('menu.newSession'), icon: <Icon name="plus" size={13} />, run: () => nav.startSession(node.id) },
     { id: 'new-session-folder', label: t('menu.newSubfolder'), icon: <Icon name="folder-plus" size={13} />, disabled: node.id === '', run: () => setDialog({ kind: 'newSessionFolder', workspaceId: node.id, parentId: null }) },
+    {
+      id: 'open-in-file-manager',
+      label: t('menu.openInFileManager'),
+      icon: <Icon name="folder-open" size={13} />,
+      disabled: node.id === '' || node.group.path === undefined,
+      run: () => {
+        const path = node.group.path
+        if (path === undefined) return
+        void nav.openInFileManager(path).catch(error => api.report(error))
+      },
+    },
     { id: 'style', label: t('menu.style'), icon: <Icon name="palette" size={13} />, disabled: node.id === '', run: () => setDialog({ kind: 'style', rowKey: `row-${node.id}`, target: { kind: 'workspace', id: node.id, ...(node.icon === undefined ? {} : { icon: node.icon }), ...(node.color === undefined ? {} : { color: node.color }) } }) },
     { id: 'rename', label: t('menu.rename'), icon: <Icon name="sort" size={13} />, disabled: node.id === '', separator: true, run: () => setDialog({ kind: 'renameWorkspace', id: node.id, title: node.name }) },
     { id: 'delete', label: t('menu.delete'), icon: <Icon name="close" size={13} />, danger: true, disabled: node.id === '', run: () => setDialog({ kind: 'deleteWorkspace', id: node.id, title: node.name }) },
@@ -384,7 +395,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       disabled: node.id === '',
       run: () => openBulk({ kind: 'workspace', name: node.name, workspaceIds: node.id === '' ? [] : [node.id] }),
     },
-  ], [document, nav, t])
+  ], [api, document, nav, t])
 
   // ---------------------------------------------------------------------------
   // Drag and drop

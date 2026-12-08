@@ -16,6 +16,8 @@ familiar flat Workspace list with no organizer chrome.
   Drag a workspace onto a folder, or drop it on **Unfiled** to take it out again.
   Drag a workspace onto the top or bottom edge of another workspace to put it in
   that spot, in the same folder or another one.
+- **Open in file manager.** A workspace row's `…` menu opens that workspace's
+  directory in the file manager of the machine running the Harness.
 - **Session folders (per workspace).** Group one workspace's Sessions without
   moving logs; drop a Session onto a folder, or onto its workspace row to unfile
   it.
@@ -51,6 +53,7 @@ Everything is in the sidebar region that normally lists Workspaces and Sessions:
 | New folder | Header **New folder**, or a row's `…` menu → *New subfolder* |
 | Nest a folder | Drag it onto the middle of another folder row (top/bottom quarter reorders siblings) |
 | Order workspaces | Drag a workspace onto the top or bottom edge of another workspace row |
+| Open a workspace folder | A workspace row's `…` menu → *Open in file manager* |
 | Move without a mouse | Focus a row, press `M` (or `…` → *Move to folder…*), pick a folder, **Unfiled**, or **Create new folder…** |
 | Icon / colour | Click the leading glyph on a folder or workspace row |
 | Collapse everything | Header **Collapse all**, then **Expand all** to restore |
@@ -86,6 +89,9 @@ the shipped browser hosted are gone while this plugin is enabled:
   claimed by an auto-file rule always follow the hand-placed ones, so they cannot
   anchor a drop. **Unfiled** and the zero-folder list keep Host order, and the
   drag is unavailable while the search filter is active.
+- **Open in file manager** needs a Host desktop: the folder opens on the machine
+  running the Harness, including when you are browsing from another machine. A
+  Host without a desktop reports the failure in the sidebar.
 
 Session verbs themselves are **not** reimplemented: each row's `…` is the shared
 `contextMenu.button` factory, so the native menu — rename, pin, mark read, fork,

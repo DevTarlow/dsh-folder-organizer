@@ -19,6 +19,8 @@ export interface OrganizerNav {
     startSession(workspaceId?: string): void;
     /** Pick a host directory and adopt it as a workspace. */
     addWorkspace(): Promise<void>;
+    /** Open a workspace's directory in the Host desktop's file manager. */
+    openInFileManager(path: string): Promise<void>;
     /** Rename a Host workspace through the controller. */
     renameWorkspace(workspaceId: string, title: string): Promise<void>;
     /** Remove a Host workspace registration. */

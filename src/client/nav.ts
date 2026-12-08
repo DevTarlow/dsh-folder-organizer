@@ -22,6 +22,23 @@ interface SearchFace {
   >
 }
 
+/**
+ * The Host path opener, read structurally.
+ *
+ * A directory opens in its default application, which is the desktop's file
+ * manager. Reading the shape here keeps the remotes package types out of the
+ * browser half, exactly as {@link SearchFace} does for search.
+ */
+interface RemoteFace {
+  readonly session?: {
+    /** Open one Host path; a directory opens in the desktop's file manager. */
+    openWorkspacePath?(request: { readonly path: string }): Promise<
+      | { readonly ok: true; readonly value: unknown }
+      | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
+    >
+  }
+}
+
 /** The navigation surface the region calls. */
 export interface OrganizerNav {
   /** Select a session. */
@@ -32,6 +49,8 @@ export interface OrganizerNav {
   startSession(workspaceId?: string): void
   /** Pick a host directory and adopt it as a workspace. */
   addWorkspace(): Promise<void>
+  /** Open a workspace's directory in the Host desktop's file manager. */
+  openInFileManager(path: string): Promise<void>
   /** Rename a Host workspace through the controller. */
   renameWorkspace(workspaceId: string, title: string): Promise<void>
   /** Remove a Host workspace registration. */
@@ -69,6 +88,18 @@ export function createNav(ctx: Context): OrganizerNav {
       const path = await ctx.uiWorkspace.pickDirectory()
       if (path === null) return
       await ctx.workspaces.create({ path })
+    },
+    openInFileManager: async (path) => {
+      // Resolving `session` on the `remote` service is a guarded namespace
+      // access, not a plain property read: the browser half injects
+      // `remote.session` in src/client/index.ts, which that access requires.
+      const remote = ctx.get('remote') as unknown as RemoteFace | undefined
+      const session = remote?.session
+      if (session?.openWorkspacePath === undefined) {
+        throw new Error('The Harness cannot open local paths in this profile.')
+      }
+      const result = await session.openWorkspacePath({ path })
+      if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`)
     },
     renameWorkspace: (workspaceId, title) => ctx.workspaces.rename(workspaceId as never, title).then(() => undefined),
     deleteWorkspace: workspaceId => ctx.workspaces.delete(workspaceId as never),

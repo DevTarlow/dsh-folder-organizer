@@ -33,6 +33,7 @@ export declare const zh: {
     'menu.bulkArchive': string;
     'menu.newSession': string;
     'menu.newSubfolder': string;
+    'menu.openInFileManager': string;
     'group.folders': string;
     'group.flat': string;
     'group.manual': string;
