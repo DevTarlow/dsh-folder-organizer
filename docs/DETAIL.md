@@ -1,0 +1,97 @@
+# Folder organizer
+
+Nested, Host-persisted folders for the DeepSeek Harness sidebar. Organize flat
+Workspaces into display-only folders, file each Workspace's Sessions into their
+own folders, give either an icon and an accent colour, and see live activity
+rolled up onto collapsed folders.
+
+Nothing is renamed or moved on disk, no Workspace ownership changes, and deleting
+a folder never deletes what it grouped: child folders move up one level and member
+Workspaces become **Unfiled**. With no folders at all the sidebar renders the
+familiar flat Workspace list with no organizer chrome.
+
+## What it does
+
+- **Workspace folders.** Create, rename, nest, reorder, collapse/expand, delete.
+  Drag a workspace onto a folder, or drop it on **Unfiled** to take it out again.
+- **Session folders (per workspace).** Group one workspace's Sessions without
+  moving logs; drop a Session onto a folder, or onto its workspace row to unfile
+  it.
+- **Icons and accent colours.** A clickable leading glyph on folder and workspace
+  rows opens a picker with 16 inline glyphs, 8 emoji, and 8 muted accents, plus
+  **Reset to default**. All glyphs are inline SVG; nothing is fetched.
+- **Live roll-up.** A collapsed folder shows how many Workspaces it holds and a
+  pulse dot while any Session inside is running, waiting for you, or has an
+  unread completion.
+- **Bulk archive.** *Archive all idle sessions…* on a folder or workspace lists
+  exactly which Sessions it will archive and which it skips — running (including
+  a running subagent), waiting for you, currently open, or already archived —
+  with the reason for each skip.
+- **Add workspace.** The header's **+** runs the Host directory picker and adopts
+  the chosen directory, so the region never needs the sidebar directory-flow hole.
+- **Auto-file rules.** A folder may carry a path prefix or glob (`~/work/*`,
+  `/srv/**`). Workspaces with **no manual assignment** are claimed on read, so
+  changing a rule re-files retroactively and never overrides a manual choice.
+- **Backup.** Export the whole layout as JSON and import it back. Imports refuse
+  an unknown document version, and rows naming a Workspace this Host no longer
+  knows are pruned.
+
+## Using it
+
+Everything is in the sidebar region that normally lists Workspaces and Sessions:
+
+| Goal | Action |
+|---|---|
+| New folder | Header **New folder**, or a row's `…` menu → *New subfolder* |
+| Nest a folder | Drag it onto the middle of another folder row (top/bottom quarter reorders siblings) |
+| Move without a mouse | Focus a row, press `M` (or `…` → *Move to folder…*), pick a folder, **Unfiled**, or **Create new folder…** |
+| Icon / colour | Click the leading glyph on a folder or workspace row |
+| Collapse everything | Header **Collapse all**, then **Expand all** to restore |
+| Auto-file rule | A folder's `…` menu → *Auto-file rule…* |
+| Add a workspace | Header **+** (uses the Host directory picker) |
+| Back up / restore | Header gear → *Folder layout*; importing asks before replacing the current layout |
+
+Keyboard: the list is one tab stop. Arrow keys move a cursor (`aria-activedescendant`),
+→/← expand and collapse, Home/End jump, Enter activates, `Shift+F10` opens the
+active row's menu, `M` opens the Move picker. Menus and dialogs close on Escape
+and return focus; collapses and view choices persist across reloads.
+
+## Limits worth knowing
+
+Replacing `sidebar.workspaces` replaces one `single` slot, so a few things that
+the shipped browser hosted are gone while this plugin is enabled:
+
+- Plugins that fill `sidebar.workspaces.session.row.action`,
+  `sidebar.session.row.leading`, `sidebar.session.row.trailing`, or
+  `sidebar.session.row.hover` register successfully but nothing renders them,
+  because the shipped entry still owns those declarations and a shadowing entry
+  cannot re-declare or borrow them.
+- The sidebar's own directory-flow hole is not rendered. Adding a workspace uses
+  `uiWorkspace.pickDirectory()` and adopts the result, so the other picker
+  surfaces in the app are unaffected.
+- The built-in **Search sessions** and **Add workspace** keyboard commands still
+  target the shadowed browser's private controls. Use the header search field and
+  the New folder / Add workspace surfaces; the organizer registers no colliding
+  command ids.
+- The channel has no server push: another page's edits appear when this page
+  regains focus or on the next mutation.
+
+Session verbs themselves are **not** reimplemented: each row's `…` is the shared
+`contextMenu.button` factory, so the native menu — rename, pin, mark read, fork,
+copy id, archive — and any third-party rows contributed to it keep working. That
+menu is the native one, so it has no folder action: to file a Session, drag it
+onto a Session folder (or its workspace row to unfile it) or press `M` for the
+same picker.
+
+Rows follow the shipped scale (32px tall, 13.5px labels), use only `--dsw-alias-*`
+and `--dsh-sidebar-*` tokens, and take their scrim, elevation and stacking from
+the native design platform with safe fallbacks.
+
+## Storage
+
+One `folder_organizer` storage domain holds one versioned document (folders,
+workspace assignments, per-workspace session folders, and rules) in a single
+global slot under `<DSH_HOME>/storages/`. Every mutation is validated against the
+schema and the tree invariants before it is written, and the Host echoes the
+authoritative document back. Only viewing preferences (mode, order, archive
+filter, collapse set, search text) live in `localStorage`.

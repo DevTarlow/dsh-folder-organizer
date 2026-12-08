@@ -1,0 +1,7 @@
+{
+  "meta": {
+    "title": "Folder organizer",
+    "description": "Nested Host-persisted folders for the sidebar: organise Workspaces and Sessions, set icons and accent colours, and see live activity rolled up onto collapsed folders. Display-only — nothing on disk is moved or renamed.",
+    "detail": "docs/DETAIL.md"
+  }
+}

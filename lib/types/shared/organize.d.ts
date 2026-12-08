@@ -1,0 +1,149 @@
+/**
+ * Project the native workspace/session derivation plus the organizer document
+ * into the sidebar tree the region renders.
+ *
+ * Pure and DOM-free so it runs under `node --test`: the browser half supplies
+ * native group facts (already ordered and archive-filtered by the forked
+ * derivations) and the Host document; this module decides nesting, membership,
+ * counts, and activity roll-up.
+ *
+ * @module dsh-folder-organizer/shared/organize
+ */
+import type { OrganizerDocument } from './schema.ts';
+/** One session row as the native derivation produced it (presentation input). */
+export interface NativeSessionRow {
+    readonly id: string;
+    readonly title: string;
+    readonly blank: boolean;
+    readonly running: boolean;
+    readonly runningSubagentCount: number;
+    readonly pendingInteraction?: string;
+    readonly completed: boolean;
+    readonly failed: boolean;
+    readonly pinned: boolean;
+    readonly archived: boolean;
+    readonly updatedAt: number;
+    readonly cwd?: string;
+}
+/** One workspace section as the native derivation produced it. */
+export interface NativeGroupFacts {
+    /** Workspace id, or the empty string for the ungrouped bucket. */
+    readonly key: string;
+    readonly workspaceId?: string;
+    readonly path?: string;
+    readonly label: string;
+    readonly containsCurrent: boolean;
+    /** Complete, archive-filtered session rows in native order. */
+    readonly sessions: readonly NativeSessionRow[];
+}
+/** Activity summed over one node's subtree. */
+export interface ActivityRollup {
+    /** Sessions running, or with a running direct subagent. */
+    readonly running: number;
+    /** Sessions awaiting a user interaction. */
+    readonly pending: number;
+    /** Sessions with an unread completion. */
+    readonly unread: number;
+    /** Every visible session in the subtree. */
+    readonly total: number;
+}
+/** A folder row plus its subtree. */
+export interface FolderNode {
+    readonly kind: 'folder';
+    readonly id: string;
+    readonly name: string;
+    readonly depth: number;
+    readonly icon?: string;
+    readonly color?: string;
+    readonly autoRule?: string;
+    readonly collapsed: boolean;
+    /** Member workspaces in the subtree. */
+    readonly count: number;
+    readonly activity: ActivityRollup;
+    readonly children: SidebarNode[];
+}
+/** A nested per-workspace session folder. */
+export interface SessionFolderNode {
+    readonly kind: 'sessionFolder';
+    readonly id: string;
+    readonly name: string;
+    readonly depth: number;
+    readonly icon?: string;
+    readonly color?: string;
+    readonly collapsed: boolean;
+    readonly count: number;
+    readonly activity: ActivityRollup;
+    readonly sessions: readonly NativeSessionRow[];
+    readonly children: SessionFolderNode[];
+}
+/** One workspace row: its identity, style, session folders and loose sessions. */
+export interface WorkspaceNode {
+    readonly kind: 'workspace';
+    /** Workspace id, or the empty string for the ungrouped bucket. */
+    readonly id: string;
+    readonly name: string;
+    readonly depth: number;
+    readonly icon?: string;
+    readonly color?: string;
+    readonly group: NativeGroupFacts;
+    /** Visible sessions in the subtree. */
+    readonly count: number;
+    readonly activity: ActivityRollup;
+    /** True when a person placed this workspace here; false when an auto-rule did. */
+    readonly manual: boolean;
+    /** Sessions with no session folder, in native order. */
+    readonly sessions: readonly NativeSessionRow[];
+    readonly sessionFolders: readonly SessionFolderNode[];
+    /** True when this workspace has at least one session folder (windows the loose bucket). */
+    readonly hasSessionFolders: boolean;
+}
+/** The synthetic bucket for workspaces outside every folder. */
+export interface UnfiledNode {
+    readonly kind: 'unfiled';
+    readonly id: string;
+    readonly name: string;
+    readonly depth: number;
+    readonly count: number;
+    readonly activity: ActivityRollup;
+    readonly children: WorkspaceNode[];
+}
+/** One rendered row family. */
+export type SidebarNode = FolderNode | WorkspaceNode | SessionFolderNode | UnfiledNode;
+/** Projection inputs. */
+export interface ProjectOptions {
+    readonly groups: readonly NativeGroupFacts[];
+    readonly document: OrganizerDocument;
+    /** Folder and session-folder ids the operator collapsed. */
+    readonly collapsed: ReadonlySet<string>;
+    /** Case-insensitive local filter over workspace labels and session titles. */
+    readonly query?: string;
+    /** Home directory used to expand a leading `~` in auto-file rules. */
+    readonly home?: string;
+    /**
+     * The Host's own auto-filing answer keyed by workspace id, when one was read.
+     * It wins over local rule evaluation so both faces agree even before a rule's
+     * path expansion is known here; an explicit `null` means "not auto-filed".
+     */
+    readonly autofiled?: Readonly<Record<string, string | null>>;
+}
+/** Projection output. */
+export interface ProjectResult {
+    /** Root rows in render order. */
+    readonly nodes: readonly SidebarNode[];
+    /** True when no folder of any kind exists: render the native flat list with no organizer chrome. */
+    readonly flatFallback: boolean;
+}
+/** The ungrouped bucket's stable row id. */
+export declare const UNGROUPED_NODE_ID = "\0ungrouped";
+/** The unfiled bucket's stable row id. */
+export declare const UNFILED_NODE_ID = "\0unfiled";
+/** Roll one session list up. */
+export declare function rollUpSessions(sessions: readonly NativeSessionRow[]): ActivityRollup;
+/** Mark ids present anywhere in a forest, for collapse defaults and tests. */
+export declare function collectFolderIds(nodes: readonly SidebarNode[], into?: Set<string>): Set<string>;
+/**
+ * Build the sidebar tree.
+ * @param options - Native facts, document, collapse set, filter, home.
+ * @returns Root rows plus whether the zero-folder fallback applies.
+ */
+export declare function project(options: ProjectOptions): ProjectResult;

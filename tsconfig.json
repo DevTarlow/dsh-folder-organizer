@@ -1,0 +1,43 @@
+{
+  "compilerOptions": {
+    "target": "ES2023",
+    "lib": ["ES2023", "DOM", "DOM.Iterable"],
+    "module": "ESNext",
+    "moduleResolution": "Bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
+    "verbatimModuleSyntax": true,
+    "allowImportingTsExtensions": true,
+    "noEmit": true,
+    "skipLibCheck": true,
+    "forceConsistentCasingInFileNames": true,
+    "types": ["node"],
+    "paths": {
+      "@deepseek-ai/cordis": ["/home/tarlow/deepseek-harness/vendor/cordis/lib/types/index.d.ts"],
+      "@deepseek-ai/dsh-storage-domain": ["/home/tarlow/deepseek-harness/packages/storage/storage-domain/lib/types/index.d.ts"],
+      "@deepseek-ai/dsh-workspace": ["/home/tarlow/deepseek-harness/packages/workspace/workspace/lib/types/index.d.ts"],
+      "@deepseek-ai/dsh-client-store": ["/home/tarlow/deepseek-harness/packages/client/store/lib/types/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-slots/client": ["/home/tarlow/deepseek-harness/packages/client/ui-slots/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-renderer/client": ["/home/tarlow/deepseek-harness/packages/client/ui-renderer/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-sidebar/client": ["/home/tarlow/deepseek-harness/packages/client/ui-sidebar/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-workspace/client": ["/home/tarlow/deepseek-harness/packages/client/ui-workspace/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-session/client": ["/home/tarlow/deepseek-harness/packages/client/ui-session/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-session-status/client": ["/home/tarlow/deepseek-harness/packages/client/ui-session-status/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-context-menu/client": ["/home/tarlow/deepseek-harness/packages/client/ui-context-menu/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-layout/client": ["/home/tarlow/deepseek-harness/packages/client/ui-layout/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-theme/client": ["/home/tarlow/deepseek-harness/packages/client/ui-theme/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-ui-responsive/client": ["/home/tarlow/deepseek-harness/packages/client/ui-responsive/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-connection/client": ["/home/tarlow/deepseek-harness/packages/client/connection/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-connection": ["/home/tarlow/deepseek-harness/packages/client/connection/lib/types/index.d.ts"],
+      "@deepseek-ai/dsh-client-locale/client": ["/home/tarlow/deepseek-harness/packages/client/locale/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-api-workspace-controller/client": ["/home/tarlow/deepseek-harness/packages/api/workspace-controller/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-api-session-controller/client": ["/home/tarlow/deepseek-harness/packages/api/session-controller/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-api-remote-access/client": ["/home/tarlow/deepseek-harness/packages/api/remote-access/lib/types/client/index.d.ts"],
+      "@deepseek-ai/dsh-client-shortcuts/client": ["/home/tarlow/deepseek-harness/packages/client/shortcuts/lib/types/client/index.d.ts"]
+    }
+  },
+  "include": ["src/**/*.ts", "src/**/*.tsx", "tests/**/*.ts", "scripts/**/*.mjs"],
+  "exclude": ["lib", "node_modules"]
+}

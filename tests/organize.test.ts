@@ -1,0 +1,301 @@
+/**
+ * Projection tests: the zero-folder fallback, folder nesting, unfiled bucketing,
+ * auto-file membership, session folders, activity roll-up and the local filter.
+ */
+import assert from 'node:assert/strict'
+import { describe, it } from 'node:test'
+import { collectFolderIds, project, rollUpSessions, UNFILED_NODE_ID, UNGROUPED_NODE_ID } from '../src/shared/organize.ts'
+import type { NativeGroupFacts, NativeSessionRow, WorkspaceNode } from '../src/shared/organize.ts'
+import { emptyDocument } from '../src/shared/schema.ts'
+import type { Folder, OrganizerDocument, SessionFolder } from '../src/shared/schema.ts'
+
+/** Build one session row. */
+function session(id: string, overrides: Partial<NativeSessionRow> = {}): NativeSessionRow {
+  return {
+    id,
+    title: id,
+    blank: false,
+    running: false,
+    runningSubagentCount: 0,
+    completed: false,
+    failed: false,
+    pinned: false,
+    archived: false,
+    updatedAt: 1,
+    ...overrides,
+  }
+}
+
+/** Build one native group. */
+function group(workspaceId: string, label: string, sessions: NativeSessionRow[], path?: string): NativeGroupFacts {
+  return { key: workspaceId, workspaceId, label, containsCurrent: false, sessions, ...(path === undefined ? {} : { path }) }
+}
+
+/** Build the ungrouped bucket. */
+function ungrouped(sessions: NativeSessionRow[]): NativeGroupFacts {
+  return { key: '', label: 'Ungrouped', containsCurrent: false, sessions }
+}
+
+/** Build one stored folder. */
+function folder(id: string, parentId: string | null, order: number, extra: Partial<Folder> = {}): Folder {
+  return { id, parentId, order, name: id, ...extra }
+}
+
+/** Build one stored session folder. */
+function sessionFolder(id: string, parentId: string | null, order: number): SessionFolder {
+  return { id, parentId, order, name: id }
+}
+
+/** A document with the given overrides. */
+function doc(overrides: Partial<OrganizerDocument>): OrganizerDocument {
+  return { ...emptyDocument(), ...overrides }
+}
+
+/** The projected root list. */
+type ProjectNodes = ReturnType<typeof project>['nodes']
+
+/** Flatten a tree into `kind:id` strings, for compact assertions. */
+function outline(nodes: ProjectNodes): string[] {
+  const out: string[] = []
+  const walk = (items: readonly any[], depth: number): void => {
+    for (const item of items) {
+      out.push(`${'  '.repeat(depth)}${item.kind}:${item.id}`)
+      if (item.kind === 'folder' || item.kind === 'unfiled') walk(item.children, depth + 1)
+      if (item.kind === 'workspace') walk(item.sessionFolders, depth + 1)
+    }
+  }
+  walk(nodes, 0)
+  return out
+}
+
+describe('rollUpSessions', () => {
+  it('counts running, pending and unread separately', () => {
+    assert.deepEqual(rollUpSessions([
+      session('a', { running: true }),
+      session('b', { runningSubagentCount: 1, pendingInteraction: 'approval' }),
+      session('c', { completed: true }),
+      session('d'),
+    ]), { running: 2, pending: 1, unread: 1, total: 4 })
+  })
+})
+
+describe('zero folders', () => {
+  it('renders the native flat list with no folder chrome and no unfiled bucket', () => {
+    const result = project({
+      groups: [group('w1', 'one', [session('s1')]), group('w2', 'two', [])],
+      document: emptyDocument(),
+      collapsed: new Set(),
+    })
+    assert.equal(result.flatFallback, true)
+    assert.deepEqual(outline(result.nodes), ['workspace:w1', 'workspace:w2'])
+    assert.equal(result.nodes.some(node => node.kind === 'unfiled'), false)
+  })
+
+  it('keeps the ungrouped bucket last in flat mode without duplicating it', () => {
+    const result = project({
+      groups: [group('w1', 'one', []), ungrouped([session('s1')])],
+      document: emptyDocument(),
+      collapsed: new Set(),
+    })
+    assert.deepEqual(outline(result.nodes), ['workspace:w1', `workspace:${UNGROUPED_NODE_ID}`])
+  })
+})
+
+describe('workspace folders', () => {
+  it('nests folders and orders members by assignment order then host order', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0), folder('f2', 'f1', 0)],
+      workspaceAssignments: {
+        w1: { folderId: 'f1', order: 2 },
+        w2: { folderId: 'f1', order: 0 },
+        w3: { folderId: 'f2', order: 0 },
+      },
+    })
+    const result = project({
+      groups: [group('w1', 'one', []), group('w2', 'two', []), group('w3', 'three', [])],
+      document,
+      collapsed: new Set(),
+    })
+    assert.equal(result.flatFallback, false)
+    assert.deepEqual(outline(result.nodes), [
+      'folder:f1',
+      '  folder:f2',
+      '    workspace:w3',
+      '  workspace:w2',
+      '  workspace:w1',
+      `unfiled:${UNFILED_NODE_ID}`,
+    ])
+    const f1 = result.nodes[0]
+    assert.equal(f1?.kind, 'folder')
+    if (f1?.kind === 'folder') {
+      assert.equal(f1.count, 3)
+      assert.equal(f1.depth, 0)
+    }
+  })
+
+  it('emits an unfiled bucket only when a workspace is outside every folder', () => {
+    const withUnfiled = project({
+      groups: [group('w1', 'one', []), group('w2', 'two', [])],
+      document: doc({ workspaceFolders: [folder('f1', null, 0)], workspaceAssignments: { w1: { folderId: 'f1', order: 0 } } }),
+      collapsed: new Set(),
+    })
+    assert.deepEqual(outline(withUnfiled.nodes), ['folder:f1', '  workspace:w1', `unfiled:${UNFILED_NODE_ID}`, '  workspace:w2'])
+    const everythingFiled = project({
+      groups: [group('w1', 'one', [])],
+      document: doc({ workspaceFolders: [folder('f1', null, 0)], workspaceAssignments: { w1: { folderId: 'f1', order: 0 } } }),
+      collapsed: new Set(),
+    })
+    // The bucket stays as the "remove from folder" drop target, but is empty.
+    const bucket = everythingFiled.nodes.find(node => node.kind === 'unfiled')
+    assert.equal(bucket?.kind, 'unfiled')
+    if (bucket?.kind === 'unfiled') assert.equal(bucket.count, 0)
+  })
+
+  it('rolls activity and counts up onto collapsed ancestors', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0), folder('f2', 'f1', 0)],
+      workspaceAssignments: {
+        w1: { folderId: 'f1', order: 0 },
+        w2: { folderId: 'f2', order: 0 },
+      },
+    })
+    const result = project({
+      groups: [
+        group('w1', 'one', [session('s1', { running: true })]),
+        group('w2', 'two', [session('s2', { completed: true }), session('s3')]),
+      ],
+      document,
+      collapsed: new Set(['f1']),
+    })
+    const f1 = result.nodes[0]
+    assert.equal(f1?.kind, 'folder')
+    if (f1?.kind === 'folder') {
+      assert.equal(f1.collapsed, true)
+      assert.equal(f1.count, 2)
+      assert.deepEqual(f1.activity, { running: 1, pending: 0, unread: 1, total: 3 })
+    }
+  })
+
+  it('auto-files unassigned workspaces and never overrides a manual unfiled entry', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0, { autoRule: '/work/*' }), folder('f2', null, 1)],
+      workspaceAssignments: { w2: { folderId: null, order: 0 } },
+    })
+    const result = project({
+      groups: [
+        group('w1', 'one', [], '/work/client'),
+        group('w2', 'two', [], '/work/scratch'),
+        group('w3', 'three', [], '/elsewhere'),
+      ],
+      document,
+      collapsed: new Set(),
+    })
+    assert.deepEqual(outline(result.nodes), [
+      'folder:f1',
+      '  workspace:w1',
+      'folder:f2',
+      `unfiled:${UNFILED_NODE_ID}`,
+      '  workspace:w2',
+      '  workspace:w3',
+    ])
+    const f1 = result.nodes[0]
+    if (f1?.kind === 'folder') {
+      const member = f1.children[0] as WorkspaceNode
+      assert.equal(member.manual, false)
+    }
+    const unfiled = result.nodes.find(node => node.kind === 'unfiled')
+    if (unfiled?.kind === 'unfiled') assert.equal((unfiled.children[0] as WorkspaceNode).manual, true)
+  })
+})
+
+describe('session folders', () => {
+  it('groups assigned sessions and keeps loose ones direct', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0)],
+      workspaceAssignments: { w1: { folderId: 'f1', order: 0 } },
+      sessionFolders: {
+        w1: {
+          folders: [sessionFolder('sf1', null, 0)],
+          assignments: { s1: 'sf1' },
+        },
+      },
+    })
+    const result = project({
+      groups: [group('w1', 'one', [session('s1'), session('s2')])],
+      document,
+      collapsed: new Set(),
+    })
+    const f1 = result.nodes[0]
+    assert.equal(f1?.kind, 'folder')
+    if (f1?.kind !== 'folder') return
+    const workspace = f1.children[0] as WorkspaceNode
+    assert.equal(workspace.hasSessionFolders, true)
+    assert.deepEqual(workspace.sessions.map(row => row.id), ['s2'])
+    assert.equal(workspace.sessionFolders.length, 1)
+    assert.deepEqual(workspace.sessionFolders[0]?.sessions.map(row => row.id), ['s1'])
+    assert.equal(workspace.count, 2)
+  })
+
+  it('treats session folders alone as organizer state, not a zero-folder fallback', () => {
+    const document = doc({
+      sessionFolders: { w1: { folders: [sessionFolder('sf1', null, 0)], assignments: {} } },
+    })
+    const result = project({ groups: [group('w1', 'one', [])], document, collapsed: new Set() })
+    assert.equal(result.flatFallback, false)
+  })
+})
+
+describe('local filter', () => {
+  it('keeps matching workspaces, sessions and their ancestor folders', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0), folder('f2', null, 1)],
+      workspaceAssignments: {
+        w1: { folderId: 'f1', order: 0 },
+        w2: { folderId: 'f2', order: 0 },
+      },
+    })
+    const result = project({
+      groups: [
+        group('w1', 'Alpha project', [session('s1', { title: 'deploy notes' })]),
+        group('w2', 'Beta', [session('s2', { title: 'unrelated' })]),
+      ],
+      document,
+      collapsed: new Set(),
+      query: 'alpha',
+    })
+    assert.deepEqual(outline(result.nodes), ['folder:f1', '  workspace:w1'])
+  })
+
+  it('keeps a workspace whose session title matches', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0)],
+      workspaceAssignments: { w1: { folderId: 'f1', order: 0 } },
+    })
+    const result = project({
+      groups: [group('w1', 'one', [session('s1', { title: 'deploy notes' })])],
+      document,
+      collapsed: new Set(),
+      query: 'deploy',
+    })
+    const f1 = result.nodes[0]
+    if (f1?.kind !== 'folder') return
+    const workspace = f1.children[0] as WorkspaceNode
+    assert.equal(workspace.sessions.length, 1)
+  })
+})
+
+describe('collectFolderIds', () => {
+  it('collects workspace and session folder ids', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0), folder('f2', 'f1', 0)],
+      workspaceAssignments: { w1: { folderId: 'f2', order: 0 } },
+      sessionFolders: { w1: { folders: [sessionFolder('sf1', null, 0)], assignments: {} } },
+    })
+    const result = project({
+      groups: [group('w1', 'one', [])],
+      document,
+      collapsed: new Set(),
+    })
+    assert.deepEqual([...collectFolderIds(result.nodes)].sort(), ['f1', 'f2', 'sf1'])
+  })
+})

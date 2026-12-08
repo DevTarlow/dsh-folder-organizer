@@ -1,0 +1,16 @@
+Third-party notices
+===================
+
+`src/client/native/tree.ts`
+
+  Derived from `@deepseek-ai/dsh-client-ui-workspace`'s `src/client/tree.ts`
+  (DeepSeek Harness, MIT License, Copyright (c) DeepSeek). The file header
+  records exactly what was copied, what was removed, and why. Two further
+  helpers are inlined there from the same project under their original
+  semantics: `selectSessionDirectory` (from `dsh-api-session-controller`'s
+  `client/directories` entry) and `workspaceTitleOf` (from
+  `dsh-util-workspace-path`).
+
+Everything else in this package — the schema, tree engine, projection, Host
+service, RPC channel, UI rows, dialogs, icons, and stylesheet — is original work
+under the MIT License in `LICENSE`.

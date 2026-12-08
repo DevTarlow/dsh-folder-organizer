@@ -1,0 +1,9 @@
+# Folder Organizer — bundle layer.
+#
+# One row and no configuration. The Host half owns the `folder_organizer`
+# storage domain and the `/folder-organizer` RPC channel; the browser half owns
+# the sidebar region. The row id stays stable across releases; the name is the
+# package other people install.
+- insert:
+    - id: folder-organizer
+      name: 'dsh-folder-organizer'

@@ -1,0 +1,73 @@
+<p align="center">
+  <img src="icon.svg" alt="dsh-folder-organizer" width="72" height="72">
+</p>
+
+# dsh-folder-organizer
+
+Nested, Host-persisted, display-only folders for the DeepSeek Harness sidebar.
+
+I built this so you can organize flat Workspaces into folders, file each Workspace's Sessions into their own folders, give either an icon and accent colour, and see live activity rolled up onto collapsed folders. Nothing on disk is renamed or moved, and deleting a folder promotes its subfolders and unfiles its members.
+
+## Requirements
+
+- DeepSeek Harness (`dsh`) `>=0.2.1-rc.1 <0.3.0`
+- Node.js `>=22` at runtime (`lib/` ships prebuilt JS)
+- For local testing and builds: a built DeepSeek Harness checkout and Node 26 (or a Node build with native TypeScript execution for `node --test tests/*.test.ts`)
+
+## Install and run
+
+```bash
+# from this directory, into the `web` profile
+dsh plugin --profile web add link:"$PWD"
+```
+
+If `dsh` is not on `PATH`, the CLI lives at `node <dsh-checkout>/apps/cli/lib/bin.js`. You can also add this directory as a local path from the plugin manager's **Add plugin** view. Both write to the profile and need the usual approval.
+
+`lib/` is committed, so installation never builds anything. The package declares no runtime dependencies and runs no install scripts.
+
+## Configure
+
+No runtime configuration is required. `cordis.patch.yml` adds one Loader row:
+
+```yaml
+- insert:
+    - id: folder-organizer
+      name: 'dsh-folder-organizer'
+```
+
+For local development and builds:
+
+| Variable | Default | Meaning |
+|---|---|---|
+| `DSH_CHECKOUT` | `/home/tarlow/deepseek-harness` | Built DeepSeek Harness checkout used for types, `tsc`, `tsdown`, and `zod` symlinks |
+
+## Data and state
+
+- **Host layout document:** Stored in the `folder_organizer` storage domain (one global slot under `<DSH_HOME>/storages/`). Deleting it resets folders, workspace assignments, session folders, and auto-file rules without touching workspace files or session logs on disk.
+- **Browser view state:** Mode, sort order, archive filter, collapsed IDs, and the current search query stay in browser `localStorage` under `dsh.folder-organizer.view.v1`. Safe to clear anytime.
+
+## Checks
+
+Requires a built DSH checkout (`DSH_CHECKOUT`, defaulting to `/home/tarlow/deepseek-harness`).
+
+```bash
+export DSH_CHECKOUT=/home/tarlow/deepseek-harness   # default
+npm test        # node --test over the shared engine, schema, protocol, operations, and native tree
+npm run build   # tsc declarations + tsdown bundles into lib/
+npm run verify  # artifact, self-containment, manifest, patch, locale, and icon checks
+npm run check   # runs link-dev-deps, test, build, and verify together
+```
+
+Note: `npm test` runs `node --test tests/*.test.ts` directly. System Node 22 without TypeScript support will fail on `.ts` test files; run tests under Node 26 (for example via `nvm`).
+
+## Known limits
+
+- Shadows `sidebar.workspaces` (`single` slot at priority `-10`), so plugins targeting `sidebar.workspaces.session.row.action`, `sidebar.session.row.leading`, `sidebar.session.row.trailing`, or `sidebar.session.row.hover` register without error but are not rendered while this plugin is active.
+- No server push: edits from another tab or client show up when the window regains focus/visibility or on the next mutation.
+- Built-in **Search sessions** and **Add workspace** keyboard shortcuts still target the shadowed native controls; use the sidebar's own search field and **+** / **New folder** buttons instead.
+
+Full user-facing behavior and limits: [docs/DETAIL.md](docs/DETAIL.md). Development rules, layout, and architectural constraints: [AGENTS.md](AGENTS.md).
+
+## License
+
+MIT. Derived browser derivations and inlined helpers are attributed in [NOTICE](NOTICE).

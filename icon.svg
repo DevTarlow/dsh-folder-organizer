@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" role="img" aria-label="Folder organizer">
+  <rect x="4" y="10" width="40" height="30" rx="6" fill="#5b8fd6"/>
+  <path d="M4 18a6 6 0 0 1 6-6h10l5 5h13a6 6 0 0 1 6 6v3H4z" fill="#8fb6e6"/>
+  <rect x="18" y="26" width="40" height="28" rx="6" fill="#f2f5f9"/>
+  <path d="M18 34a6 6 0 0 1 6-6h10l5 5h13a6 6 0 0 1 6 6v3H18z" fill="#dce6f2"/>
+  <circle cx="27" cy="45" r="2.4" fill="#3fa4a0"/>
+  <circle cx="36" cy="45" r="2.4" fill="#cfa23f"/>
+  <circle cx="45" cy="45" r="2.4" fill="#5b8fd6"/>
+</svg>

@@ -1,0 +1,454 @@
+/**
+ * Project the native workspace/session derivation plus the organizer document
+ * into the sidebar tree the region renders.
+ *
+ * Pure and DOM-free so it runs under `node --test`: the browser half supplies
+ * native group facts (already ordered and archive-filtered by the forked
+ * derivations) and the Host document; this module decides nesting, membership,
+ * counts, and activity roll-up.
+ *
+ * @module dsh-folder-organizer/shared/organize
+ */
+
+import { buildForest, matchAutoRule } from './tree.ts'
+import type { ForestNode } from './tree.ts'
+import type { OrganizerDocument, SessionFolder } from './schema.ts'
+
+/** One session row as the native derivation produced it (presentation input). */
+export interface NativeSessionRow {
+  readonly id: string
+  readonly title: string
+  readonly blank: boolean
+  readonly running: boolean
+  readonly runningSubagentCount: number
+  readonly pendingInteraction?: string
+  readonly completed: boolean
+  readonly failed: boolean
+  readonly pinned: boolean
+  readonly archived: boolean
+  readonly updatedAt: number
+  readonly cwd?: string
+}
+
+/** One workspace section as the native derivation produced it. */
+export interface NativeGroupFacts {
+  /** Workspace id, or the empty string for the ungrouped bucket. */
+  readonly key: string
+  readonly workspaceId?: string
+  readonly path?: string
+  readonly label: string
+  readonly containsCurrent: boolean
+  /** Complete, archive-filtered session rows in native order. */
+  readonly sessions: readonly NativeSessionRow[]
+}
+
+/** Activity summed over one node's subtree. */
+export interface ActivityRollup {
+  /** Sessions running, or with a running direct subagent. */
+  readonly running: number
+  /** Sessions awaiting a user interaction. */
+  readonly pending: number
+  /** Sessions with an unread completion. */
+  readonly unread: number
+  /** Every visible session in the subtree. */
+  readonly total: number
+}
+
+/** A folder row plus its subtree. */
+export interface FolderNode {
+  readonly kind: 'folder'
+  readonly id: string
+  readonly name: string
+  readonly depth: number
+  readonly icon?: string
+  readonly color?: string
+  readonly autoRule?: string
+  readonly collapsed: boolean
+  /** Member workspaces in the subtree. */
+  readonly count: number
+  readonly activity: ActivityRollup
+  readonly children: SidebarNode[]
+}
+
+/** A nested per-workspace session folder. */
+export interface SessionFolderNode {
+  readonly kind: 'sessionFolder'
+  readonly id: string
+  readonly name: string
+  readonly depth: number
+  readonly icon?: string
+  readonly color?: string
+  readonly collapsed: boolean
+  readonly count: number
+  readonly activity: ActivityRollup
+  readonly sessions: readonly NativeSessionRow[]
+  readonly children: SessionFolderNode[]
+}
+
+/** One workspace row: its identity, style, session folders and loose sessions. */
+export interface WorkspaceNode {
+  readonly kind: 'workspace'
+  /** Workspace id, or the empty string for the ungrouped bucket. */
+  readonly id: string
+  readonly name: string
+  readonly depth: number
+  readonly icon?: string
+  readonly color?: string
+  readonly group: NativeGroupFacts
+  /** Visible sessions in the subtree. */
+  readonly count: number
+  readonly activity: ActivityRollup
+  /** True when a person placed this workspace here; false when an auto-rule did. */
+  readonly manual: boolean
+  /** Sessions with no session folder, in native order. */
+  readonly sessions: readonly NativeSessionRow[]
+  readonly sessionFolders: readonly SessionFolderNode[]
+  /** True when this workspace has at least one session folder (windows the loose bucket). */
+  readonly hasSessionFolders: boolean
+}
+
+/** The synthetic bucket for workspaces outside every folder. */
+export interface UnfiledNode {
+  readonly kind: 'unfiled'
+  readonly id: string
+  readonly name: string
+  readonly depth: number
+  readonly count: number
+  readonly activity: ActivityRollup
+  readonly children: WorkspaceNode[]
+}
+
+/** One rendered row family. */
+export type SidebarNode = FolderNode | WorkspaceNode | SessionFolderNode | UnfiledNode
+
+/** Projection inputs. */
+export interface ProjectOptions {
+  readonly groups: readonly NativeGroupFacts[]
+  readonly document: OrganizerDocument
+  /** Folder and session-folder ids the operator collapsed. */
+  readonly collapsed: ReadonlySet<string>
+  /** Case-insensitive local filter over workspace labels and session titles. */
+  readonly query?: string
+  /** Home directory used to expand a leading `~` in auto-file rules. */
+  readonly home?: string
+  /**
+   * The Host's own auto-filing answer keyed by workspace id, when one was read.
+   * It wins over local rule evaluation so both faces agree even before a rule's
+   * path expansion is known here; an explicit `null` means "not auto-filed".
+   */
+  readonly autofiled?: Readonly<Record<string, string | null>>
+}
+
+/** Projection output. */
+export interface ProjectResult {
+  /** Root rows in render order. */
+  readonly nodes: readonly SidebarNode[]
+  /** True when no folder of any kind exists: render the native flat list with no organizer chrome. */
+  readonly flatFallback: boolean
+}
+
+/** The ungrouped bucket's stable row id. */
+export const UNGROUPED_NODE_ID = '\u0000ungrouped'
+/** The unfiled bucket's stable row id. */
+export const UNFILED_NODE_ID = '\u0000unfiled'
+
+/** Empty roll-up accumulator. */
+const ZERO: ActivityRollup = { running: 0, pending: 0, unread: 0, total: 0 }
+
+/** Sum two roll-ups. */
+function add(a: ActivityRollup, b: ActivityRollup): ActivityRollup {
+  return {
+    running: a.running + b.running,
+    pending: a.pending + b.pending,
+    unread: a.unread + b.unread,
+    total: a.total + b.total,
+  }
+}
+
+/** Roll one session list up. */
+export function rollUpSessions(sessions: readonly NativeSessionRow[]): ActivityRollup {
+  let running = 0
+  let pending = 0
+  let unread = 0
+  for (const session of sessions) {
+    if (session.running || session.runningSubagentCount > 0) running += 1
+    if (session.pendingInteraction !== undefined) pending += 1
+    if (session.completed) unread += 1
+  }
+  return { running, pending, unread, total: sessions.length }
+}
+
+/** Case-insensitive substring test that treats an empty needle as a match. */
+function matches(haystack: string, needle: string): boolean {
+  return needle === '' || haystack.toLowerCase().includes(needle)
+}
+
+/** Filter one session list by the local query; an empty query keeps everything. */
+function filterSessions(sessions: readonly NativeSessionRow[], query: string): readonly NativeSessionRow[] {
+  if (query === '') return sessions
+  return sessions.filter(session => matches(session.title, query))
+}
+
+/** Mark ids present anywhere in a forest, for collapse defaults and tests. */
+export function collectFolderIds(nodes: readonly SidebarNode[], into: Set<string> = new Set()): Set<string> {
+  for (const node of nodes) {
+    switch (node.kind) {
+      case 'folder':
+      case 'sessionFolder':
+        into.add(node.id)
+        collectFolderIds(node.children, into)
+        break
+      case 'unfiled':
+        collectFolderIds(node.children, into)
+        break
+      case 'workspace':
+        collectFolderIds(node.sessionFolders, into)
+        break
+    }
+  }
+  return into
+}
+
+/**
+ * Project one workspace's session layer.
+ * @param group - Native facts for the workspace.
+ * @param layer - Stored session folders and assignments, or undefined.
+ * @param collapsed - Collapsed ids.
+ * @param depth - Depth of the workspace row.
+ * @param query - Local filter.
+ * @returns Session folders plus the loose session list.
+ */
+function projectSessionLayer(
+  group: NativeGroupFacts,
+  layer: OrganizerDocument['sessionFolders'][string] | undefined,
+  collapsed: ReadonlySet<string>,
+  depth: number,
+  query: string,
+): { folders: readonly SessionFolderNode[]; loose: readonly NativeSessionRow[]; hasFolders: boolean } {
+  const sessions = filterSessions(group.sessions, query)
+  const stored = layer?.folders ?? []
+  if (stored.length === 0) return { folders: [], loose: sessions, hasFolders: false }
+
+  const byId = new Map(stored.map(folder => [folder.id, folder]))
+  const assignments = layer?.assignments ?? {}
+  const memberIds = new Map<string, string[]>()
+  const loose: NativeSessionRow[] = []
+  for (const session of sessions) {
+    const folderId = assignments[session.id]
+    if (folderId === undefined || folderId === null || !byId.has(folderId)) {
+      loose.push(session)
+      continue
+    }
+    const bucket = memberIds.get(folderId)
+    if (bucket === undefined) memberIds.set(folderId, [session.id])
+    else bucket.push(session.id)
+  }
+  const rowsById = new Map(sessions.map(session => [session.id, session]))
+
+  const walk = (nodes: readonly ForestNode<SessionFolder>[]): SessionFolderNode[] => nodes.map((node) => {
+    const children = walk(node.children)
+    const own = (memberIds.get(node.id) ?? [])
+      .map(id => rowsById.get(id))
+      .filter((row): row is NativeSessionRow => row !== undefined)
+    const childActivity = children.reduce((sum, child) => add(sum, child.activity), ZERO)
+    return {
+      kind: 'sessionFolder',
+      id: node.id,
+      name: node.name,
+      depth,
+      ...(node.icon === undefined ? {} : { icon: node.icon }),
+      ...(node.color === undefined ? {} : { color: node.color }),
+      collapsed: collapsed.has(node.id),
+      count: own.length + children.reduce((sum, child) => sum + child.count, 0),
+      activity: add(rollUpSessions(own), childActivity),
+      sessions: own,
+      children,
+    }
+  })
+
+  return { folders: walk(buildForest(stored)), loose, hasFolders: true }
+}
+
+/**
+ * Build the sidebar tree.
+ * @param options - Native facts, document, collapse set, filter, home.
+ * @returns Root rows plus whether the zero-folder fallback applies.
+ */
+export function project(options: ProjectOptions): ProjectResult {
+  const query = (options.query ?? '').trim().toLowerCase()
+  const collapsed = options.collapsed
+  const document = options.document
+
+  const hasSessionFolders = Object.values(document.sessionFolders)
+    .some(layer => layer.folders.length > 0)
+  const flatFallback = document.workspaceFolders.length === 0 && !hasSessionFolders
+
+  const ruleFolders = document.workspaceFolders
+    .filter(folder => folder.autoRule !== undefined)
+    .map(folder => ({ id: folder.id, order: folder.order, autoRule: folder.autoRule }))
+
+  // Resolve membership once; manual entries win, then auto-rules, then unfiled.
+  const membership = new Map<string, { folderId: string | null; manual: boolean; order: number }>()
+  for (const group of options.groups) {
+    const workspaceId = group.workspaceId
+    if (workspaceId === undefined) continue
+    const assignment = document.workspaceAssignments[workspaceId]
+    if (assignment !== undefined) {
+      membership.set(workspaceId, { folderId: assignment.folderId, manual: true, order: assignment.order })
+      continue
+    }
+    const host = options.autofiled
+    const claimed = host !== undefined && Object.prototype.hasOwnProperty.call(host, workspaceId)
+      ? host[workspaceId] ?? undefined
+      : group.path === undefined ? undefined : matchAutoRule(group.path, ruleFolders, options.home)
+    membership.set(workspaceId, { folderId: claimed ?? null, manual: claimed === undefined, order: Number.POSITIVE_INFINITY })
+  }
+
+  const groupIndex = new Map(options.groups.map((group, position) => [group.key, position]))
+
+  const buildWorkspace = (group: NativeGroupFacts, depth: number): WorkspaceNode => {
+    const member = group.workspaceId === undefined ? undefined : membership.get(group.workspaceId)
+    const assignment = group.workspaceId === undefined ? undefined : document.workspaceAssignments[group.workspaceId]
+    const sessionLayer = group.workspaceId === undefined ? undefined : document.sessionFolders[group.workspaceId]
+    const projected = projectSessionLayer(group, sessionLayer, collapsed, depth + 1, query)
+    const folderActivity = projected.folders.reduce((sum, folder) => add(sum, folder.activity), ZERO)
+    return {
+      kind: 'workspace',
+      id: group.key,
+      name: group.label,
+      depth,
+      ...(assignment?.icon === undefined ? {} : { icon: assignment.icon }),
+      ...(assignment?.color === undefined ? {} : { color: assignment.color }),
+      group,
+      count: projected.loose.length + projected.folders.reduce((sum, folder) => sum + folder.count, 0),
+      activity: add(rollUpSessions(projected.loose), folderActivity),
+      manual: member?.manual ?? true,
+      sessions: projected.loose,
+      sessionFolders: projected.folders,
+      hasSessionFolders: projected.hasFolders,
+    }
+  }
+
+  const byFolder = new Map<string, WorkspaceNode[]>()
+  for (const group of options.groups) {
+    if (group.workspaceId === undefined) continue
+    if (query !== '' && !matches(group.label, query) && !filterSessions(group.sessions, query).length) continue
+    const member = membership.get(group.workspaceId)
+    if (member === undefined || member.folderId === null) continue
+    const bucket = byFolder.get(member.folderId)
+    const node = buildWorkspace(group, 0)
+    if (bucket === undefined) byFolder.set(member.folderId, [node])
+    else bucket.push(node)
+  }
+  for (const bucket of byFolder.values()) {
+    bucket.sort((a, b) => {
+      const left = membership.get(a.group.workspaceId ?? '')
+      const right = membership.get(b.group.workspaceId ?? '')
+      const orderDelta = (left?.order ?? Number.POSITIVE_INFINITY) - (right?.order ?? Number.POSITIVE_INFINITY)
+      if (orderDelta !== 0) return orderDelta
+      return (groupIndex.get(a.group.key) ?? 0) - (groupIndex.get(b.group.key) ?? 0)
+    })
+  }
+
+  const stored = document.workspaceFolders
+  const buildFolders = (nodes: readonly ForestNode<(typeof stored)[number]>[], depth: number): FolderNode[] =>
+    nodes.map((node) => {
+      const children = buildFolders(node.children, depth + 1)
+      const members = byFolder.get(node.id) ?? []
+      const workspaceNodes = members.map(member => withDepth(member, depth + 1, buildWorkspace))
+      const childActivity = children.reduce((sum, child) => add(sum, child.activity), ZERO)
+      const workspaceActivity = workspaceNodes.reduce((sum, child) => add(sum, child.activity), ZERO)
+      return {
+        kind: 'folder',
+        id: node.id,
+        name: node.name,
+        depth,
+        ...(node.icon === undefined ? {} : { icon: node.icon }),
+        ...(node.color === undefined ? {} : { color: node.color }),
+        ...(node.autoRule === undefined ? {} : { autoRule: node.autoRule }),
+        collapsed: collapsed.has(node.id),
+        count: workspaceNodes.length + children.reduce((sum, child) => sum + child.count, 0),
+        activity: add(workspaceActivity, childActivity),
+        children: [
+          ...children,
+          ...workspaceNodes.filter(workspace => query === '' || matches(workspace.name, query)
+            || workspace.sessions.length > 0 || workspace.sessionFolders.length > 0),
+        ],
+      }
+    })
+
+  const folderNodes = buildFolders(buildForest(stored), 0)
+
+  const unfiledWorkspaces: WorkspaceNode[] = []
+  for (const group of options.groups) {
+    if (group.workspaceId === undefined) continue
+    if (query !== '' && !matches(group.label, query) && filterSessions(group.sessions, query).length === 0) continue
+    const member = membership.get(group.workspaceId)
+    if (member === undefined || member.folderId !== null) continue
+    unfiledWorkspaces.push(buildWorkspace(group, 1))
+  }
+  unfiledWorkspaces.sort((a, b) => (groupIndex.get(a.group.key) ?? 0) - (groupIndex.get(b.group.key) ?? 0))
+
+  const ungrouped = options.groups.find(group => group.workspaceId === undefined)
+  const ungroupedNode = ungrouped === undefined
+    ? undefined
+    : { ...buildWorkspace(ungrouped, 0), id: UNGROUPED_NODE_ID }
+
+  const nodes: SidebarNode[] = flatFallback
+    ? options.groups.map(group => (group.workspaceId === undefined
+      ? { ...buildWorkspace(group, 0), id: UNGROUPED_NODE_ID }
+      : buildWorkspace(group, 0)))
+    : [...folderNodes]
+
+  // The bucket doubles as the "remove from folder" drop target, so it exists
+  // whenever folders do — even when every workspace is currently filed.
+  if (!flatFallback && document.workspaceFolders.length > 0) {
+    nodes.push({
+      kind: 'unfiled',
+      id: UNFILED_NODE_ID,
+      name: 'Unfiled',
+      depth: 0,
+      count: unfiledWorkspaces.length,
+      activity: unfiledWorkspaces.reduce((sum, workspace) => add(sum, workspace.activity), ZERO),
+      children: unfiledWorkspaces,
+    })
+  }
+  if (ungroupedNode !== undefined && !flatFallback) nodes.push(ungroupedNode)
+
+  if (query !== '') {
+    return { nodes: pruneEmpty(nodes, query), flatFallback }
+  }
+  return { nodes, flatFallback }
+}
+
+/** Rebuild one workspace node at a new depth. */
+function withDepth(
+  node: WorkspaceNode,
+  depth: number,
+  rebuild: (group: NativeGroupFacts, depth: number) => WorkspaceNode,
+): WorkspaceNode {
+  return rebuild(node.group, depth)
+}
+
+/** Drop folders with no surviving content once a query is active. */
+function pruneEmpty(nodes: readonly SidebarNode[], query: string): SidebarNode[] {
+  const kept: SidebarNode[] = []
+  for (const node of nodes) {
+    if (node.kind === 'folder') {
+      const children = pruneEmpty(node.children, query)
+      const empty = children.length === 0
+      const selfMatch = matches(node.name, query)
+      if (empty && !selfMatch) continue
+      kept.push({ ...node, children })
+      continue
+    }
+    if (node.kind === 'unfiled') {
+      const children = node.children.filter(child => child.kind === 'workspace')
+      if (children.length === 0) continue
+      kept.push({ ...node, children })
+      continue
+    }
+    kept.push(node)
+  }
+  return kept
+}
