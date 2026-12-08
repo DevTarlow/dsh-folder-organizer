@@ -211,6 +211,74 @@ export function collectFolderIds(nodes: readonly SidebarNode[], into: Set<string
   return into
 }
 
+/** Direct workspace children of one folder, in render order. */
+function directWorkspaceIds(nodes: readonly SidebarNode[], folderId: string): readonly string[] {
+  for (const node of nodes) {
+    if (node.kind !== 'folder') continue
+    if (node.id === folderId) {
+      return node.children.flatMap(child => child.kind === 'workspace' ? [child.id] : [])
+    }
+    const nested = directWorkspaceIds(node.children, folderId)
+    if (nested.length > 0) return nested
+  }
+  return []
+}
+
+/**
+ * Insertion position for a workspace dropped before or after another workspace.
+ *
+ * Only a folder's explicitly placed workspaces can be addressed: a row claimed
+ * by an auto-file rule carries no assignment, always sorts after the placed
+ * ones, and so cannot say "before me". The source leaves the list first, so
+ * moving a row down does not land it one slot early.
+ * @param options - Projected forest, explicit assignments, destination folder, and the drop.
+ * @returns The index to send with the assignment, or null when the drop is not addressable.
+ */
+export function workspaceInsertIndex(options: {
+  /** Projected sidebar forest the region is rendering. */
+  readonly nodes: readonly SidebarNode[]
+  /** Explicit workspace placements from the document. */
+  readonly assignments: OrganizerDocument['workspaceAssignments']
+  /** Folder the target row sits in. */
+  readonly folderId: string
+  /** Workspace being dragged. */
+  readonly sourceId: string
+  /** Workspace row the pointer is over. */
+  readonly targetId: string
+  /** Which edge of the target row the pointer is on. */
+  readonly edge: 'before' | 'after'
+}): number | null {
+  if (options.sourceId === options.targetId) return null
+  const placed = directWorkspaceIds(options.nodes, options.folderId)
+    .filter(id => options.assignments[id]?.folderId === options.folderId)
+  if (!placed.includes(options.targetId)) return null
+  const rest = placed.filter(id => id !== options.sourceId)
+  const at = rest.indexOf(options.targetId)
+  return options.edge === 'after' ? at + 1 : at
+}
+
+/**
+ * Append position among a folder's explicitly placed workspaces.
+ *
+ * Counts rather than reading the largest stored order: legacy documents carry
+ * duplicate and gapped orders, and the Host renumbers the container anyway.
+ * @param assignments - Explicit workspace placements from the document.
+ * @param folderId - Destination folder.
+ * @param excluding - Workspace being moved, which cannot count itself.
+ * @returns The index at the end of the folder's placed rows.
+ */
+export function workspaceEndIndex(
+  assignments: OrganizerDocument['workspaceAssignments'],
+  folderId: string,
+  excluding: string,
+): number {
+  let count = 0
+  for (const [id, assignment] of Object.entries(assignments)) {
+    if (id !== excluding && assignment.folderId === folderId) count += 1
+  }
+  return count
+}
+
 /**
  * Project one workspace's session layer.
  * @param group - Native facts for the workspace.

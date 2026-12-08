@@ -144,6 +144,41 @@ export declare function rollUpSessions(sessions: readonly NativeSessionRow[]): A
 /** Mark ids present anywhere in a forest, for collapse defaults and tests. */
 export declare function collectFolderIds(nodes: readonly SidebarNode[], into?: Set<string>): Set<string>;
 /**
+ * Insertion position for a workspace dropped before or after another workspace.
+ *
+ * Only a folder's explicitly placed workspaces can be addressed: a row claimed
+ * by an auto-file rule carries no assignment, always sorts after the placed
+ * ones, and so cannot say "before me". The source leaves the list first, so
+ * moving a row down does not land it one slot early.
+ * @param options - Projected forest, explicit assignments, destination folder, and the drop.
+ * @returns The index to send with the assignment, or null when the drop is not addressable.
+ */
+export declare function workspaceInsertIndex(options: {
+    /** Projected sidebar forest the region is rendering. */
+    readonly nodes: readonly SidebarNode[];
+    /** Explicit workspace placements from the document. */
+    readonly assignments: OrganizerDocument['workspaceAssignments'];
+    /** Folder the target row sits in. */
+    readonly folderId: string;
+    /** Workspace being dragged. */
+    readonly sourceId: string;
+    /** Workspace row the pointer is over. */
+    readonly targetId: string;
+    /** Which edge of the target row the pointer is on. */
+    readonly edge: 'before' | 'after';
+}): number | null;
+/**
+ * Append position among a folder's explicitly placed workspaces.
+ *
+ * Counts rather than reading the largest stored order: legacy documents carry
+ * duplicate and gapped orders, and the Host renumbers the container anyway.
+ * @param assignments - Explicit workspace placements from the document.
+ * @param folderId - Destination folder.
+ * @param excluding - Workspace being moved, which cannot count itself.
+ * @returns The index at the end of the folder's placed rows.
+ */
+export declare function workspaceEndIndex(assignments: OrganizerDocument['workspaceAssignments'], folderId: string, excluding: string): number;
+/**
  * Build the sidebar tree.
  * @param options - Native facts, document, collapse set, filter, home.
  * @returns Root rows plus whether the zero-folder fallback applies.

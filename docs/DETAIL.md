@@ -14,6 +14,8 @@ familiar flat Workspace list with no organizer chrome.
 
 - **Workspace folders.** Create, rename, nest, reorder, collapse/expand, delete.
   Drag a workspace onto a folder, or drop it on **Unfiled** to take it out again.
+  Drag a workspace onto the top or bottom edge of another workspace to put it in
+  that spot, in the same folder or another one.
 - **Session folders (per workspace).** Group one workspace's Sessions without
   moving logs; drop a Session onto a folder, or onto its workspace row to unfile
   it.
@@ -48,6 +50,7 @@ Everything is in the sidebar region that normally lists Workspaces and Sessions:
 |---|---|
 | New folder | Header **New folder**, or a row's `…` menu → *New subfolder* |
 | Nest a folder | Drag it onto the middle of another folder row (top/bottom quarter reorders siblings) |
+| Order workspaces | Drag a workspace onto the top or bottom edge of another workspace row |
 | Move without a mouse | Focus a row, press `M` (or `…` → *Move to folder…*), pick a folder, **Unfiled**, or **Create new folder…** |
 | Icon / colour | Click the leading glyph on a folder or workspace row |
 | Collapse everything | Header **Collapse all**, then **Expand all** to restore |
@@ -79,6 +82,10 @@ the shipped browser hosted are gone while this plugin is enabled:
   command ids.
 - The channel has no server push: another page's edits appear when this page
   regains focus or on the next mutation.
+- Workspace order is the order of a folder's hand-placed rows. Workspaces
+  claimed by an auto-file rule always follow the hand-placed ones, so they cannot
+  anchor a drop. **Unfiled** and the zero-folder list keep Host order, and the
+  drag is unavailable while the search filter is active.
 
 Session verbs themselves are **not** reimplemented: each row's `…` is the shared
 `contextMenu.button` factory, so the native menu — rename, pin, mark read, fork,

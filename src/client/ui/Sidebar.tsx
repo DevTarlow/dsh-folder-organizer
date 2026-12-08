@@ -23,7 +23,7 @@ import type { OrganizerNav } from '../nav.ts'
 import type { ViewStoreHandle } from '../stores.ts'
 import type { SessionRowState } from '../native/tree.ts'
 import { currentRowSessionId, deriveGroups } from '../native/tree.ts'
-import { project, UNFILED_NODE_ID, UNGROUPED_NODE_ID } from '../../shared/organize.ts'
+import { project, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
 import type {
   FolderNode, NativeGroupFacts, NativeSessionRow, SessionFolderNode, SidebarNode, WorkspaceNode,
 } from '../../shared/organize.ts'
@@ -94,16 +94,6 @@ function useSnapshot<T>(source: { getSnapshot(): T; subscribe(fn: () => void): (
 /** One folder's parent id from the document. */
 function parentOfFolder(document: OrganizerDocument, id: string): string | null {
   return document.workspaceFolders.find(folder => folder.id === id)?.parentId ?? null
-}
-
-/** Append position for a new member of a folder. */
-function endOrderInFolder(document: OrganizerDocument, folderId: string): number {
-  let end = 0
-  for (const assignment of Object.values(document.workspaceAssignments)) {
-    if (assignment.folderId !== folderId) continue
-    end = Math.max(end, assignment.order + 1)
-  }
-  return end
 }
 
 /** Session-folder children of one parent, ordered. */
@@ -420,8 +410,24 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       return
     }
     if (source.kind === 'workspace') {
-      if (target.kind === 'folder') await api.assignWorkspace(source.workspaceId, target.id, endOrderInFolder(document, target.id))
-      else if (target.kind === 'bucket') await api.assignWorkspace(source.workspaceId, null)
+      if (target.kind === 'folder') {
+        await api.assignWorkspace(
+          source.workspaceId,
+          target.id,
+          workspaceEndIndex(document.workspaceAssignments, target.id, source.workspaceId),
+        )
+      } else if (target.kind === 'bucket') await api.assignWorkspace(source.workspaceId, null)
+      else if (target.kind === 'workspace' && typeof target.parentFolderId === 'string') {
+        const index = workspaceInsertIndex({
+          nodes: projected.nodes,
+          assignments: document.workspaceAssignments,
+          folderId: target.parentFolderId,
+          sourceId: source.workspaceId,
+          targetId: target.id,
+          edge: zone === 'after' ? 'after' : 'before',
+        })
+        if (index !== null) await api.assignWorkspace(source.workspaceId, target.parentFolderId, index)
+      }
       return
     }
     if (source.kind === 'sessionFolder') {
@@ -437,10 +443,27 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
     } else if (target.kind === 'workspace' && target.id === source.workspaceId) {
       await api.mutateSessionFolders(source.workspaceId, { kind: 'assignSession', sessionId: source.sessionId, folderId: null })
     }
-  }, [api, document])
+  }, [api, document, projected.nodes])
 
   const zoneFor = useCallback((event: ReactDragEvent<HTMLElement>, target: DropTarget, source: DragPayload | null): DropZone | null => {
     if (source === null) return null
+    if (source.kind === 'workspace' && target.kind === 'workspace') {
+      // A rule-filed row has no placement to sit next to, and a filtered list
+      // undercounts members, so neither can address an insertion point.
+      const folderId = target.parentFolderId
+      if (view.query.trim() !== '' || typeof folderId !== 'string') return null
+      const box = event.currentTarget.getBoundingClientRect()
+      const ratio = box.height === 0 ? 0.5 : (event.clientY - box.top) / box.height
+      const edge = ratio < 0.5 ? 'before' : 'after'
+      return workspaceInsertIndex({
+        nodes: projected.nodes,
+        assignments: document.workspaceAssignments,
+        folderId,
+        sourceId: source.workspaceId,
+        targetId: target.id,
+        edge,
+      }) === null ? null : edge
+    }
     if (source.kind === 'folder') {
       if (target.kind !== 'folder' || source.id === target.id) return null
     } else if (source.kind === 'workspace') {
@@ -458,7 +481,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
     const box = event.currentTarget.getBoundingClientRect()
     const ratio = box.height === 0 ? 0.5 : (event.clientY - box.top) / box.height
     return ratio < 0.25 ? 'before' : ratio > 0.75 ? 'after' : 'inside'
-  }, [])
+  }, [document.workspaceAssignments, projected.nodes, view.query])
 
   const dragProps = useCallback((source: DragPayload | null, target: DropTarget): RowDragProps => ({
     draggable: source !== null,
@@ -1098,7 +1121,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
             menu={workspaceMenu(row.node)}
             drag={dragProps(
               row.node.id === '' ? null : { kind: 'workspace', workspaceId: row.node.id, folderId: row.parentFolderId },
-              { id: row.node.id, kind: 'workspace' },
+              { id: row.node.id, kind: 'workspace', parentFolderId: row.parentFolderId },
             )}
           />
         )

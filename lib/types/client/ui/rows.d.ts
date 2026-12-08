@@ -36,6 +36,8 @@ export interface DropTarget {
     readonly kind: 'folder' | 'workspace' | 'sessionFolder' | 'bucket';
     /** Owning workspace for session-folder and workspace targets. */
     readonly workspaceId?: string;
+    /** Folder a workspace row sits in; null or absent outside a folder (Unfiled, flat list). */
+    readonly parentFolderId?: string | null;
 }
 /** One row menu entry. */
 export interface MenuAction {

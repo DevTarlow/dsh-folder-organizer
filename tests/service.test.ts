@@ -87,6 +87,20 @@ describe('mutations', () => {
     assert.deepEqual(restyled.document.workspaceAssignments.w1, { folderId, order: 0 })
   })
 
+  it('places a workspace at the requested index and renumbers the folder', async () => {
+    const service = makeService([workspace('w1', '/w1'), workspace('w2', '/w2'), workspace('w3', '/w3')])
+    const created = await service.mutateFolders({ kind: 'create', name: 'A', parentId: null })
+    const folderId = created.document.workspaceFolders[0]?.id ?? ''
+    await service.assignWorkspace({ workspaceId: 'w1', folderId, index: 0 })
+    await service.assignWorkspace({ workspaceId: 'w2', folderId, index: 1 })
+    const moved = await service.assignWorkspace({ workspaceId: 'w3', folderId, index: 1 })
+    const order = Object.entries(moved.document.workspaceAssignments)
+      .sort(([, left], [, right]) => left.order - right.order)
+      .map(([id, assignment]) => [id, assignment.order])
+    assert.deepEqual(order, [['w1', 0], ['w3', 1], ['w2', 2]])
+    assert.equal(moved.document.revision, 4)
+  })
+
   it('builds a per-workspace session layer and assigns sessions', async () => {
     const service = makeService()
     const created = await service.mutateSessionFolders('w1', { kind: 'create', name: 'Ideas', parentId: null })

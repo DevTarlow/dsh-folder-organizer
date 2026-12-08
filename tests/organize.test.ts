@@ -4,7 +4,15 @@
  */
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
-import { collectFolderIds, project, rollUpSessions, UNFILED_NODE_ID, UNGROUPED_NODE_ID } from '../src/shared/organize.ts'
+import {
+  collectFolderIds,
+  project,
+  rollUpSessions,
+  UNFILED_NODE_ID,
+  UNGROUPED_NODE_ID,
+  workspaceEndIndex,
+  workspaceInsertIndex,
+} from '../src/shared/organize.ts'
 import type { NativeGroupFacts, NativeSessionRow, WorkspaceNode } from '../src/shared/organize.ts'
 import { emptyDocument } from '../src/shared/schema.ts'
 import type { Folder, OrganizerDocument, SessionFolder } from '../src/shared/schema.ts'
@@ -318,5 +326,98 @@ describe('collectFolderIds', () => {
       collapsed: new Set(),
     })
     assert.deepEqual([...collectFolderIds(result.nodes)].sort(), ['f1', 'f2', 'sf1'])
+  })
+})
+
+describe('workspaceInsertIndex', () => {
+  /** A document with one folder holding the given workspaces in order. */
+  function ordered(...ids: string[]): OrganizerDocument {
+    return doc({
+      workspaceFolders: [folder('f1', null, 0)],
+      workspaceAssignments: Object.fromEntries(ids.map((id, order) => [id, { folderId: 'f1', order }])),
+    })
+  }
+
+  it('takes the source out before locating the target slot', () => {
+    const document = ordered('g1', 'g2', 'g3')
+    const result = project({
+      groups: [group('g1', 'one', []), group('g2', 'two', []), group('g3', 'three', [])],
+      document,
+      collapsed: new Set(),
+    })
+    const facts = { nodes: result.nodes, assignments: document.workspaceAssignments, folderId: 'f1' }
+    assert.equal(workspaceInsertIndex({ ...facts, sourceId: 'g1', targetId: 'g2', edge: 'before' }), 0)
+    assert.equal(workspaceInsertIndex({ ...facts, sourceId: 'g1', targetId: 'g3', edge: 'after' }), 2)
+    assert.equal(workspaceInsertIndex({ ...facts, sourceId: 'g1', targetId: 'g1', edge: 'before' }), null)
+  })
+
+  it('finds placed workspaces inside a nested folder', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0), folder('f2', 'f1', 0)],
+      workspaceAssignments: { g1: { folderId: 'f2', order: 0 }, g2: { folderId: 'f2', order: 1 } },
+    })
+    const result = project({
+      groups: [group('g1', 'one', []), group('g2', 'two', [])],
+      document,
+      collapsed: new Set(),
+    })
+    assert.equal(workspaceInsertIndex({
+      nodes: result.nodes,
+      assignments: document.workspaceAssignments,
+      folderId: 'f2',
+      sourceId: 'g1',
+      targetId: 'g2',
+      edge: 'after',
+    }), 1)
+  })
+
+  it('refuses a row with no explicit placement', () => {
+    const document = doc({ workspaceFolders: [folder('f1', null, 0)] })
+    const result = project({
+      groups: [group('g1', 'one', []), group('g2', 'two', [])],
+      document,
+      collapsed: new Set(),
+      autofiled: { g2: 'f1' },
+    })
+    assert.equal(workspaceInsertIndex({
+      nodes: result.nodes,
+      assignments: document.workspaceAssignments,
+      folderId: 'f1',
+      sourceId: 'g1',
+      targetId: 'g2',
+      edge: 'before',
+    }), null)
+  })
+
+  it('has nothing to address in the flat list', () => {
+    const document = emptyDocument()
+    const result = project({
+      groups: [group('g1', 'one', []), group('g2', 'two', [])],
+      document,
+      collapsed: new Set(),
+    })
+    assert.equal(workspaceInsertIndex({
+      nodes: result.nodes,
+      assignments: document.workspaceAssignments,
+      folderId: 'f1',
+      sourceId: 'g1',
+      targetId: 'g2',
+      edge: 'before',
+    }), null)
+  })
+})
+
+describe('workspaceEndIndex', () => {
+  it('counts the folder members a move can slide past', () => {
+    const assignments = {
+      a: { folderId: 'f1', order: 0 },
+      b: { folderId: 'f1', order: 0 },
+      c: { folderId: 'f2', order: 9 },
+      d: { folderId: null, order: 0 },
+    }
+    assert.equal(workspaceEndIndex(assignments, 'f1', 'b'), 1)
+    assert.equal(workspaceEndIndex(assignments, 'f1', 'ghost'), 2)
+    assert.equal(workspaceEndIndex(assignments, 'f2', 'a'), 1)
+    assert.equal(workspaceEndIndex({}, 'f1', 'a'), 0)
   })
 })

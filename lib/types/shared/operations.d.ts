@@ -27,13 +27,18 @@ export declare function applyFolderOp(document: OrganizerDocument, op: FolderOp,
  * @param document - Current document.
  * @param workspaceId - Workspace identity.
  * @param folderId - Target folder, or null.
- * @param index - Position among the folder's members; omitted appends.
+ * @param index - 0-based position among the folder's explicitly placed
+ *   workspaces; the target container is renumbered around it. Omitted keeps the
+ *   workspace's current order, which is what style-only edits need.
+ * @param style - Optional icon and colour override.
+ * @param hosts - Host-registry order of workspaces, used only to break duplicate
+ *   stored orders the way the region's projection does.
  * @returns The next document.
  */
 export declare function applyAssignWorkspace(document: OrganizerDocument, workspaceId: string, folderId: string | null, index: number | undefined, style?: {
     readonly icon: NonNullable<WorkspaceAssignment['icon']> | null;
     readonly color: NonNullable<WorkspaceAssignment['color']> | null;
-}): OrganizerDocument;
+}, hosts?: readonly string[]): OrganizerDocument;
 /**
  * Apply one per-workspace session-folder mutation.
  * @param document - Current document.

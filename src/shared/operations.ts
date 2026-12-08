@@ -162,7 +162,12 @@ export function applyFolderOp(
  * @param document - Current document.
  * @param workspaceId - Workspace identity.
  * @param folderId - Target folder, or null.
- * @param index - Position among the folder's members; omitted appends.
+ * @param index - 0-based position among the folder's explicitly placed
+ *   workspaces; the target container is renumbered around it. Omitted keeps the
+ *   workspace's current order, which is what style-only edits need.
+ * @param style - Optional icon and colour override.
+ * @param hosts - Host-registry order of workspaces, used only to break duplicate
+ *   stored orders the way the region's projection does.
  * @returns The next document.
  */
 export function applyAssignWorkspace(
@@ -174,23 +179,54 @@ export function applyAssignWorkspace(
     readonly icon: NonNullable<WorkspaceAssignment['icon']> | null
     readonly color: NonNullable<WorkspaceAssignment['color']> | null
   },
+  hosts: readonly string[] = [],
 ): OrganizerDocument {
   if (folderId !== null && !document.workspaceFolders.some(folder => folder.id === folderId)) {
     throw new OrganizerError('folder-organizer/not-found', `folder "${folderId}" does not exist`, { id: folderId })
   }
   const previous = document.workspaceAssignments[workspaceId]
-  const order = index ?? previous?.order ?? 0
   const icon = style === undefined ? previous?.icon : style.icon === null ? undefined : style.icon
   const color = style === undefined ? previous?.color : style.color === null ? undefined : style.color
-  const assignment = {
+  const assignment = (order: number): WorkspaceAssignment => ({
     folderId,
     order,
     ...(icon === undefined ? {} : { icon }),
     ...(color === undefined ? {} : { color }),
+  })
+  if (index === undefined) {
+    return {
+      ...document,
+      workspaceAssignments: { ...document.workspaceAssignments, [workspaceId]: assignment(previous?.order ?? 0) },
+    }
   }
+
+  // Positional placement. The region computed the index from the order it
+  // renders, which is the stored order with the Host's registry order breaking
+  // ties, then id; mirror that before renumbering so the row lands where the
+  // drop line pointed even on documents that predate positional placement.
+  const seats = new Map(hosts.map((id, seat) => [id, seat]))
+  const seatOf = (id: string): number => seats.get(id) ?? Number.MAX_SAFE_INTEGER
+  const placed = Object.entries(document.workspaceAssignments)
+    .filter(([id, entry]) => id !== workspaceId
+      && entry.folderId === folderId
+      && (hosts.length === 0 || seats.has(id)))
+    .sort(([leftId, left], [rightId, right]) => left.order - right.order
+      || seatOf(leftId) - seatOf(rightId)
+      || (leftId < rightId ? -1 : 1))
+    .map(([id]) => id)
+  const at = Math.max(0, Math.min(index, placed.length))
+  const ordered = [...placed.slice(0, at), workspaceId, ...placed.slice(at)]
+  const orders = new Map(ordered.map((id, order) => [id, order]))
+  const next: Record<string, WorkspaceAssignment> = {}
+  for (const [id, entry] of Object.entries(document.workspaceAssignments)) {
+    const order = orders.get(id)
+    next[id] = order === undefined ? entry : { ...entry, order }
+  }
+  // The source may not have an assignment yet (auto-filed, or never placed).
+  next[workspaceId] = assignment(orders.get(workspaceId) ?? 0)
   return {
     ...document,
-    workspaceAssignments: { ...document.workspaceAssignments, [workspaceId]: assignment },
+    workspaceAssignments: next,
   }
 }
 

@@ -180,7 +180,8 @@ export class FolderOrganizerService {
       const style = request.icon === undefined && request.color === undefined
         ? undefined
         : { icon: request.icon ?? null, color: request.color ?? null }
-      const next = stamp(applyAssignWorkspace(this.store.read(), request.workspaceId, request.folderId, request.index, style))
+      const hosts = this.environment.directories().map(workspace => workspace.id)
+      const next = stamp(applyAssignWorkspace(this.store.read(), request.workspaceId, request.folderId, request.index, style, hosts))
       await this.store.write(next)
       return { document: next }
     })
