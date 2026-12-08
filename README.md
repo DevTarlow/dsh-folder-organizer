@@ -85,7 +85,7 @@ Note: `npm test` runs `node --test tests/*.test.ts` directly. System Node 22 wit
 - No server push: edits from another tab or client show up when the window regains focus/visibility or on the next mutation.
 - Built-in **Search sessions** and **Add workspace** keyboard shortcuts still target the shadowed native controls; use the sidebar's own search field and **+** / **New folder** buttons instead.
 
-Full user-facing behavior and limits: [docs/DETAIL.md](docs/DETAIL.md). Development rules, layout, and architectural constraints: [AGENTS.md](AGENTS.md).
+Full user-facing behavior and limits: [docs/DETAIL.md](docs/DETAIL.md).
 
 ## License
 
