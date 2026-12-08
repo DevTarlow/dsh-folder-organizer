@@ -263,6 +263,7 @@ function sessionNode(
   session: SessionSummaryLike,
   list: SessionListStateLike,
   statuses: SessionStatusesLike,
+  current: SessionId | undefined,
   pinned: ReadonlySet<SessionId>,
   archived: ReadonlySet<SessionId>,
 ): NativeSessionRow {
@@ -273,6 +274,7 @@ function sessionNode(
     id: session.id,
     title: sessionTitle(session),
     blank: session.blank,
+    current: session.id === current,
     running: status?.running ?? session.running,
     runningSubagentCount: runningChildCount(list, session.id, statuses),
     completed: status?.completionUnread === true,
@@ -370,7 +372,7 @@ export function deriveGroups(
     const ordered = workspaceMembers(workspace, list.byId, rowState, orderBy, orders)
       .filter(member => members.some(candidate => candidate.id === member.id))
     const rows = sectionMembers(ordered, pinned, archived)
-      .map(session => sessionNode(session, list, statuses, pinned, archived))
+      .map(session => sessionNode(session, list, statuses, current, pinned, archived))
     groups.push({
       key: String(workspace.workspaceId),
       workspaceId: String(workspace.workspaceId),
@@ -397,7 +399,7 @@ export function deriveGroups(
       return summary === undefined ? [] : [summary]
     })
     const rows = sectionMembers(ordered, pinned, archived)
-      .map(session => sessionNode(session, list, statuses, pinned, archived))
+      .map(session => sessionNode(session, list, statuses, current, pinned, archived))
     groups.push({
       key: UNGROUPED_KEY,
       label: 'Ungrouped',
@@ -439,6 +441,7 @@ export function deriveFlat(
 ): NativeSessionRow[] {
   const archived = new Set(rowState.archivedSessionIds)
   const pinned = new Set(rowState.pinnedSessionIds)
+  const current = currentRowSessionId(list)
   const memberIds = visibleSessionIds(list, rowState)
   const ordered = orderBy === 'updated'
     ? orderByRecency(memberIds, list.byId)
@@ -454,5 +457,5 @@ export function deriveFlat(
     }),
     pinned,
     archived,
-  ).map(session => sessionNode(session, list, statuses, pinned, archived))
+  ).map(session => sessionNode(session, list, statuses, current, pinned, archived))
 }

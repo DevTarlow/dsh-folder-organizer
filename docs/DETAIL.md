@@ -23,6 +23,10 @@ familiar flat Workspace list with no organizer chrome.
 - **Live roll-up.** A collapsed folder shows how many Workspaces it holds and a
   pulse dot while any Session inside is running, waiting for you, or has an
   unread completion.
+- **Current session band.** The Session you are viewing keeps a quiet, full-width
+  tint, the same fill the shipped browser gives its selected row, so the list
+  shows where you are. It is separate from the status dots, which report
+  activity rather than position.
 - **Bulk archive.** *Archive all idle sessions…* on a folder or workspace lists
   exactly which Sessions it will archive and which it skips — running (including
   a running subagent), waiting for you, currently open, or already archived —

@@ -207,3 +207,44 @@ describe('deriveFlat', () => {
     assert.deepEqual(rows.map(row => row.id), ['b', 'a'])
   })
 })
+
+describe('current session marking', () => {
+  it('marks only the main-view session on workspace rows', () => {
+    const list = listOf([summary('a'), summary('b', { retainedBy: { mainView: 1 } })])
+    const groups = deriveGroups(list, [workspace('w1', ['a', 'b'])], rowState(), NO_STATUS)
+    assert.deepEqual(groups[0]?.sessions.map(row => [row.id, row.current]), [['a', false], ['b', true]])
+  })
+
+  it('marks the workspace row that contains the main-view session', () => {
+    const list = listOf([summary('a'), summary('b', { retainedBy: { mainView: 1 } })])
+    const groups = deriveGroups(
+      list,
+      [workspace('w1', ['a']), workspace('w2', ['b'])],
+      rowState(),
+      NO_STATUS,
+    )
+    assert.deepEqual(groups.map(group => group.containsCurrent), [false, true])
+    assert.deepEqual(groups[1]?.sessions.map(row => row.current), [true])
+  })
+
+  it('marks the parent row after walking out of a subagent session', () => {
+    const list = listOf([
+      summary('parent'),
+      summary('child', { origin: 'subagent', parentId: 'parent', retainedBy: { mainView: 1 } }),
+    ])
+    const groups = deriveGroups(list, [workspace('w1', ['parent'])], rowState(), NO_STATUS)
+    assert.deepEqual(groups[0]?.sessions.map(row => [row.id, row.current]), [['parent', true]])
+  })
+
+  it('marks it in the flat list too', () => {
+    const list = listOf([summary('a'), summary('b', { retainedBy: { mainView: 1 } })])
+    const rows = deriveFlat(list, rowState(), NO_STATUS, 'updated', { byAccount: {} })
+    assert.deepEqual(rows.map(row => [row.id, row.current]), [['a', false], ['b', true]])
+  })
+
+  it('marks nothing when no session is retained by the main view', () => {
+    const list = listOf([summary('a'), summary('b')])
+    const rows = deriveFlat(list, rowState(), NO_STATUS, 'updated', { byAccount: {} })
+    assert.deepEqual(rows.map(row => row.current), [false, false])
+  })
+})

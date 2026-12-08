@@ -199,6 +199,12 @@ export const STYLES = `
 .dfo-row--session:hover > .dfo-name { color: var(--dsw-alias-label-primary); }
 .dfo-row[data-archived="true"] { opacity: 0.55; }
 .dfo-row[data-blank="true"] > .dfo-name { color: var(--dsw-alias-brand-primary); }
+/* The Session being viewed keeps a quiet full-width band, the same token the
+   shipped browser uses for its selected row. The selector ties with
+   .dfo-row:hover on specificity and comes later, so hovering the row does not
+   erase it. */
+.dfo-row--session[data-current="true"] { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
+.dfo-row--session[data-current="true"] > .dfo-name { color: var(--dsw-alias-label-primary); }
 .dfo-meta {
   flex: 0 0 auto;
   font-size: 10.5px;

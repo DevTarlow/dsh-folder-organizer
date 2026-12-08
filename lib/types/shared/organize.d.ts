@@ -15,6 +15,8 @@ export interface NativeSessionRow {
     readonly id: string;
     readonly title: string;
     readonly blank: boolean;
+    /** True when this row is the Session the main view is showing. */
+    readonly current: boolean;
     readonly running: boolean;
     readonly runningSubagentCount: number;
     readonly pendingInteraction?: string;

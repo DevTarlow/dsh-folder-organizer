@@ -15,6 +15,7 @@ function session(id: string, overrides: Partial<NativeSessionRow> = {}): NativeS
     id,
     title: id,
     blank: false,
+    current: false,
     running: false,
     runningSubagentCount: 0,
     completed: false,
@@ -242,6 +243,26 @@ describe('session folders', () => {
     })
     const result = project({ groups: [group('w1', 'one', [])], document, collapsed: new Set() })
     assert.equal(result.flatFallback, false)
+  })
+
+  it('carries the current flag through to loose and foldered session rows', () => {
+    const document = doc({
+      workspaceFolders: [folder('f1', null, 0)],
+      workspaceAssignments: { w1: { folderId: 'f1', order: 0 } },
+      sessionFolders: {
+        w1: { folders: [sessionFolder('sf1', null, 0)], assignments: { s1: 'sf1' } },
+      },
+    })
+    const result = project({
+      groups: [group('w1', 'one', [session('s1', { current: true }), session('s2')])],
+      document,
+      collapsed: new Set(),
+    })
+    const f1 = result.nodes[0]
+    if (f1?.kind !== 'folder') return assert.fail('expected a folder row')
+    const workspace = f1.children[0] as WorkspaceNode
+    assert.deepEqual(workspace.sessions.map(row => [row.id, row.current]), [['s2', false]])
+    assert.deepEqual(workspace.sessionFolders[0]?.sessions.map(row => [row.id, row.current]), [['s1', true]])
   })
 })
 

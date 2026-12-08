@@ -518,6 +518,8 @@ export function SessionRow({ row, parent, depth, ctx, drag, rowKey }: SessionRow
       data-active={ctx.activeId === id}
       data-archived={row.archived}
       data-blank={row.blank}
+      data-current={row.current}
+      aria-current={row.current ? 'true' : undefined}
       onClick={() => ctx.activateSession(parent, row)}
       {...drag}
     >
