@@ -52,6 +52,7 @@ sections and voice; leave untouched prose alone.
 
 - README.md follows commands, behavior, configuration, data files, and limits.
 - AGENTS.md follows workflow, rules, layout, and checks.
+- Use the `my-voice` skill whenever writing or updating README.md prose (whether fixing doc drift or documenting new features), keeping zero em or en dashes.
 
 ## Layout
 
