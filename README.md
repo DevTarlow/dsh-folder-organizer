@@ -2,7 +2,7 @@
   <img src="icon.svg" alt="dsh-folder-organizer" width="72" height="72">
 </p>
 
-# dsh-folder-organizer
+<h1 align="center">dsh-folder-organizer</h1>
 
 Nested, Host-persisted, display-only folders for the DeepSeek Harness sidebar.
 
