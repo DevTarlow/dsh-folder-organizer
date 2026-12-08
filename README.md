@@ -21,14 +21,28 @@ I built this so you can organize flat Workspaces into folders, file each Workspa
 
 ## Install and run
 
+You need the DeepSeek Harness (`>=0.2.1-rc.1 <0.3.0`), running either in a browser or in the desktop app.
+
+1. In the Harness, open **Plugins** in the left sidebar.
+2. Press **Add plugin** and choose **Install a third-party plugin**.
+3. Paste this repository's address:
+
+   ```
+   https://github.com/DevTarlow/dsh-folder-organizer
+   ```
+
+4. Press **Install**, then refresh the page (or restart the Harness if prompted).
+
+If you would rather work from a local copy, clone the repository and paste the folder's full path instead, or link it from the CLI:
+
 ```bash
 # from this directory, into the `web` profile
 dsh plugin --profile web add link:"$PWD"
 ```
 
-If `dsh` is not on `PATH`, the CLI lives at `node <dsh-checkout>/apps/cli/lib/bin.js`. You can also add this directory as a local path from the plugin manager's **Add plugin** view. Both write to the profile and need the usual approval.
+If `dsh` is not on `PATH`, the CLI lives at `node <dsh-checkout>/apps/cli/lib/bin.js`. Both routes write to the profile and need the usual approval.
 
-`lib/` is committed, so installation never builds anything. The package declares no runtime dependencies and runs no install scripts.
+The plugin stays available across sessions until you uninstall it from **Plugins**. `lib/` is committed, so installation never builds anything, declares no runtime dependencies, and runs no install scripts.
 
 ## Configure
 
