@@ -115,6 +115,8 @@ export declare const zh: {
     'row.expand': string;
     'row.collapse': string;
     'row.menu': string;
+    'row.showMore': string;
+    'row.showFewer': string;
 };
 /** English dictionary, key-identical to the Chinese source of truth. */
 export declare const en: Record<OrganizerKey, string>;

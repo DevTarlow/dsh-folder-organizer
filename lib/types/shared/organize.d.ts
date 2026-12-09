@@ -139,6 +139,39 @@ export interface ProjectResult {
 export declare const UNGROUPED_NODE_ID = "\0ungrouped";
 /** The unfiled bucket's stable row id. */
 export declare const UNFILED_NODE_ID = "\0unfiled";
+/**
+ * Quiet Session rows one list shows before the region folds the rest behind a
+ * "Show N more" row. The cap is per list (a workspace's loose Sessions, one
+ * session folder's own Sessions, the ungrouped bucket), not per workspace
+ * subtree: sessions a person filed into a folder stay visible in that folder.
+ */
+export declare const SESSION_LIST_LIMIT = 5;
+/** A Session list split into the rows to render and how many the cap hides. */
+export interface CappedSessionList {
+    /** Rows to render now, in native order. */
+    readonly visible: readonly NativeSessionRow[];
+    /** Rows the cap hides behind the expander. */
+    readonly hidden: number;
+}
+/**
+ * Whether a row is never hidden by the cap: where you are, a pin, or a row
+ * asking for you. Quiet (past) rows are the ones the cap trims.
+ * @param row - One derived session row.
+ * @returns True when the row must stay visible.
+ */
+export declare function isAlwaysVisibleSession(row: NativeSessionRow): boolean;
+/**
+ * Split an ordered session list into the rows shown by default and the quiet
+ * tail the expander hides.
+ *
+ * Protected rows stay in place and never count against the limit, so the cap
+ * trims only ordinary rows. An infinite limit renders everything, which is what
+ * a local search wants: no match should sit behind a click.
+ * @param sessions - Rows in native order.
+ * @param limit - Quiet rows allowed in `visible`; defaults to {@link SESSION_LIST_LIMIT}.
+ * @returns The visible rows and the hidden count.
+ */
+export declare function capSessionList(sessions: readonly NativeSessionRow[], limit?: number): CappedSessionList;
 /** Roll one session list up. */
 export declare function rollUpSessions(sessions: readonly NativeSessionRow[]): ActivityRollup;
 /** Mark ids present anywhere in a forest, for collapse defaults and tests. */

@@ -154,6 +154,72 @@ export const UNGROUPED_NODE_ID = '\u0000ungrouped'
 /** The unfiled bucket's stable row id. */
 export const UNFILED_NODE_ID = '\u0000unfiled'
 
+/**
+ * Quiet Session rows one list shows before the region folds the rest behind a
+ * "Show N more" row. The cap is per list (a workspace's loose Sessions, one
+ * session folder's own Sessions, the ungrouped bucket), not per workspace
+ * subtree: sessions a person filed into a folder stay visible in that folder.
+ */
+export const SESSION_LIST_LIMIT = 5
+
+/** A Session list split into the rows to render and how many the cap hides. */
+export interface CappedSessionList {
+  /** Rows to render now, in native order. */
+  readonly visible: readonly NativeSessionRow[]
+  /** Rows the cap hides behind the expander. */
+  readonly hidden: number
+}
+
+/**
+ * Whether a row is never hidden by the cap: where you are, a pin, or a row
+ * asking for you. Quiet (past) rows are the ones the cap trims.
+ * @param row - One derived session row.
+ * @returns True when the row must stay visible.
+ */
+export function isAlwaysVisibleSession(row: NativeSessionRow): boolean {
+  return row.current
+    || row.pinned
+    || row.running
+    || row.runningSubagentCount > 0
+    || row.pendingInteraction !== undefined
+    || row.completed
+    || row.failed
+}
+
+/**
+ * Split an ordered session list into the rows shown by default and the quiet
+ * tail the expander hides.
+ *
+ * Protected rows stay in place and never count against the limit, so the cap
+ * trims only ordinary rows. An infinite limit renders everything, which is what
+ * a local search wants: no match should sit behind a click.
+ * @param sessions - Rows in native order.
+ * @param limit - Quiet rows allowed in `visible`; defaults to {@link SESSION_LIST_LIMIT}.
+ * @returns The visible rows and the hidden count.
+ */
+export function capSessionList(
+  sessions: readonly NativeSessionRow[],
+  limit: number = SESSION_LIST_LIMIT,
+): CappedSessionList {
+  if (limit === Number.POSITIVE_INFINITY) return { visible: sessions, hidden: 0 }
+  const visible: NativeSessionRow[] = []
+  let quiet = 0
+  let hidden = 0
+  for (const session of sessions) {
+    if (!isAlwaysVisibleSession(session)) {
+      if (quiet < limit) {
+        quiet += 1
+        visible.push(session)
+      } else {
+        hidden += 1
+      }
+      continue
+    }
+    visible.push(session)
+  }
+  return { visible, hidden }
+}
+
 /** Empty roll-up accumulator. */
 const ZERO: ActivityRollup = { running: 0, pending: 0, unread: 0, total: 0 }
 

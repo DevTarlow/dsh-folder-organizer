@@ -5,7 +5,9 @@
 import assert from 'node:assert/strict'
 import { describe, it } from 'node:test'
 import {
+  capSessionList,
   collectFolderIds,
+  SESSION_LIST_LIMIT,
   project,
   rollUpSessions,
   UNFILED_NODE_ID,
@@ -85,6 +87,70 @@ describe('rollUpSessions', () => {
       session('c', { completed: true }),
       session('d'),
     ]), { running: 2, pending: 1, unread: 1, total: 4 })
+  })
+})
+
+describe('capSessionList', () => {
+  /** Quiet rows named `s1..sn`. */
+  function quiet(count: number): NativeSessionRow[] {
+    return Array.from({ length: count }, (_, index) => session(`s${index + 1}`))
+  }
+
+  it('keeps a list at the limit whole', () => {
+    const rows = quiet(SESSION_LIST_LIMIT)
+    assert.deepEqual(capSessionList(rows), { visible: rows, hidden: 0 })
+  })
+
+  it('hides the quiet tail beyond the limit and preserves order', () => {
+    const rows = quiet(SESSION_LIST_LIMIT + 3)
+    const result = capSessionList(rows)
+    assert.deepEqual(result.visible.map(row => row.id), ['s1', 's2', 's3', 's4', 's5'])
+    assert.equal(result.hidden, 3)
+  })
+
+  it('never hides a row asking for you, a pin, or your place', () => {
+    const rows = [
+      ...quiet(SESSION_LIST_LIMIT),
+      session('current', { current: true }),
+      session('pinned', { pinned: true }),
+      session('running', { running: true }),
+      session('subagent', { runningSubagentCount: 1 }),
+      session('waiting', { pendingInteraction: 'approval' }),
+      session('unread', { completed: true }),
+      session('failed', { failed: true }),
+      session('quiet-tail'),
+    ]
+    const result = capSessionList(rows)
+    assert.deepEqual(result.visible.map(row => row.id), [
+      's1', 's2', 's3', 's4', 's5',
+      'current', 'pinned', 'running', 'subagent', 'waiting', 'unread', 'failed',
+    ])
+    assert.equal(result.hidden, 1)
+  })
+
+  it('counts only quiet rows against the limit', () => {
+    const rows = [
+      session('pinned', { pinned: true }),
+      ...quiet(4),
+      session('running', { running: true }),
+      session('quiet-tail-a'),
+      session('quiet-tail-b'),
+    ]
+    assert.equal(rows.length, 8)
+    const result = capSessionList(rows)
+    assert.deepEqual(result.visible.map(row => row.id), [
+      'pinned', 's1', 's2', 's3', 's4', 'running', 'quiet-tail-a',
+    ])
+    assert.equal(result.hidden, 1)
+  })
+
+  it('renders everything under an infinite limit', () => {
+    const rows = quiet(SESSION_LIST_LIMIT + 4)
+    assert.deepEqual(capSessionList(rows, Number.POSITIVE_INFINITY), { visible: rows, hidden: 0 })
+  })
+
+  it('has nothing to hide in an empty list', () => {
+    assert.deepEqual(capSessionList([]), { visible: [], hidden: 0 })
   })
 })
 

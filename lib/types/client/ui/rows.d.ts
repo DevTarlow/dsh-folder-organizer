@@ -156,6 +156,23 @@ export interface SessionRowProps {
 }
 /** One session row. */
 export declare function SessionRow({ row, parent, depth, ctx, drag, rowKey }: SessionRowProps): JSX.Element;
+/** Props of the "show N more" row that folds a long session list. */
+export interface MoreRowProps {
+    /** DOM id so the tree can point `aria-activedescendant` at this row. */
+    readonly rowKey: string;
+    /** Row identity used for the keyboard cursor. */
+    readonly rowId: string;
+    readonly depth: number;
+    /** Sessions the cap currently hides. */
+    readonly count: number;
+    /** Whether the list is open. */
+    readonly expanded: boolean;
+    readonly ctx: RowsContext;
+    /** Toggle this list open or closed. */
+    readonly onToggle: () => void;
+}
+/** The row that opens or folds a long session list. */
+export declare function MoreRow({ rowKey, rowId, depth, count, expanded, ctx, onToggle }: MoreRowProps): JSX.Element;
 /** Props of a bucket header. */
 export interface BucketRowProps {
     /** DOM id so the tree can point `aria-activedescendant` at this row. */

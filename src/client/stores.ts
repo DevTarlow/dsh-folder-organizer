@@ -52,6 +52,11 @@ export interface ViewState {
   archivedFilter: ArchivedFilter
   /** Ids of collapsed folders, session folders, workspaces and buckets. */
   collapsed: string[]
+  /**
+   * Session lists the operator opened past the five-row cap, keyed
+   * `workspace:<id>` or `sessionFolder:<id>`.
+   */
+  expanded: string[]
   /** The local metadata filter (never persisted across reloads deliberately). */
   query: string
 }
@@ -65,6 +70,7 @@ type ViewActions = {
   setCollapsed: (draft: ViewState, id: string, collapsed: boolean) => void
   collapseAll: (draft: ViewState, ids: readonly string[]) => void
   expandAll: (draft: ViewState) => void
+  toggleExpanded: (draft: ViewState, id: string) => void
   setQuery: (draft: ViewState, query: string) => void
 }
 
@@ -82,6 +88,7 @@ export function createViewStore(): EngineStoreHandle<ViewState, ViewActions> {
       orderBy: 'updated',
       archivedFilter: 'default',
       collapsed: [],
+      expanded: [],
       query: '',
     }),
     persist: 'dsh.folder-organizer.view.v1',
@@ -103,6 +110,14 @@ export function createViewStore(): EngineStoreHandle<ViewState, ViewActions> {
         draft.collapsed = [...new Set([...draft.collapsed, ...ids])]
       },
       expandAll: (draft) => { draft.collapsed = [] },
+      // Persistence replaces the whole state, so a stored document from before
+      // this field existed loads with no array at runtime despite the type.
+      toggleExpanded: (draft, id) => {
+        const current = Array.isArray(draft.expanded) ? draft.expanded : []
+        draft.expanded = current.includes(id)
+          ? current.filter(entry => entry !== id)
+          : [...current, id]
+      },
       setQuery: (draft, query) => { draft.query = query },
     },
   })

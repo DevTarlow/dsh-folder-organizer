@@ -538,6 +538,54 @@ export function SessionRow({ row, parent, depth, ctx, drag, rowKey }: SessionRow
   )
 }
 
+/** Props of the "show N more" row that folds a long session list. */
+export interface MoreRowProps {
+  /** DOM id so the tree can point `aria-activedescendant` at this row. */
+  readonly rowKey: string
+  /** Row identity used for the keyboard cursor. */
+  readonly rowId: string
+  readonly depth: number
+  /** Sessions the cap currently hides. */
+  readonly count: number
+  /** Whether the list is open. */
+  readonly expanded: boolean
+  readonly ctx: RowsContext
+  /** Toggle this list open or closed. */
+  readonly onToggle: () => void
+}
+
+/** The row that opens or folds a long session list. */
+export function MoreRow({ rowKey, rowId, depth, count, expanded, ctx, onToggle }: MoreRowProps): JSX.Element {
+  const label = expanded ? ctx.t('row.showFewer') : ctx.t('row.showMore', { count })
+  return (
+    <div
+      className="dfo-row dfo-row--more"
+      style={depthStyle(depth)}
+      role="treeitem"
+      id={rowKey}
+      data-row-id={rowId}
+      data-active={ctx.activeId === rowId}
+      aria-level={depth + 1}
+      onClick={onToggle}
+    >
+      <span className="dfo-twisty-spacer" />
+      <button
+        type="button"
+        className="dfo-more-btn"
+        tabIndex={-1}
+        title={label}
+        onClick={(event) => {
+          event.stopPropagation()
+          onToggle()
+        }}
+      >
+        <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={13} />
+        <span>{label}</span>
+      </button>
+    </div>
+  )
+}
+
 /** Props of a bucket header. */
 export interface BucketRowProps {
   /** DOM id so the tree can point `aria-activedescendant` at this row. */

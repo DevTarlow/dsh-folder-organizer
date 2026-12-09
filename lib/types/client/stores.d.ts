@@ -40,6 +40,11 @@ export interface ViewState {
     archivedFilter: ArchivedFilter;
     /** Ids of collapsed folders, session folders, workspaces and buckets. */
     collapsed: string[];
+    /**
+     * Session lists the operator opened past the five-row cap, keyed
+     * `workspace:<id>` or `sessionFolder:<id>`.
+     */
+    expanded: string[];
     /** The local metadata filter (never persisted across reloads deliberately). */
     query: string;
 }
@@ -52,6 +57,7 @@ type ViewActions = {
     setCollapsed: (draft: ViewState, id: string, collapsed: boolean) => void;
     collapseAll: (draft: ViewState, ids: readonly string[]) => void;
     expandAll: (draft: ViewState) => void;
+    toggleExpanded: (draft: ViewState, id: string) => void;
     setQuery: (draft: ViewState, query: string) => void;
 };
 /**

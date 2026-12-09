@@ -21,6 +21,11 @@ familiar flat Workspace list with no organizer chrome.
 - **Session folders (per workspace).** Group one workspace's Sessions without
   moving logs; drop a Session onto a folder, or onto its workspace row to unfile
   it.
+- **Short session lists.** A workspace or session folder shows five quiet
+  Sessions and a **Show N more** row for the rest. Sessions that are pinned,
+  running, waiting for you, unread or failed, or currently open never fold, so
+  the row only hides past Sessions. A search lifts the cap and shows every
+  match.
 - **Icons and accent colours.** A clickable leading glyph on folder and workspace
   rows opens a picker with 16 inline glyphs, 8 emoji, and 8 muted accents, plus
   **Reset to default**. All glyphs are inline SVG; nothing is fetched.
@@ -57,6 +62,7 @@ Everything is in the sidebar region that normally lists Workspaces and Sessions:
 | Move without a mouse | Focus a row, press `M` (or `…` → *Move to folder…*), pick a folder, **Unfiled**, or **Create new folder…** |
 | Icon / colour | Click the leading glyph on a folder or workspace row |
 | Collapse everything | Header **Collapse all**, then **Expand all** to restore |
+| See every session | **Show N more** under a workspace or session folder, then **Show fewer** to fold it back |
 | Auto-file rule | A folder's `…` menu → *Auto-file rule…* |
 | Add a workspace | Header **+** (uses the Host directory picker) |
 | Back up / restore | Header gear → *Folder layout*; importing asks before replacing the current layout |
@@ -64,7 +70,9 @@ Everything is in the sidebar region that normally lists Workspaces and Sessions:
 Keyboard: the list is one tab stop. Arrow keys move a cursor (`aria-activedescendant`),
 →/← expand and collapse, Home/End jump, Enter activates, `Shift+F10` opens the
 active row's menu, `M` opens the Move picker. Menus and dialogs close on Escape
-and return focus; collapses and view choices persist across reloads.
+and return focus; collapses, opened session lists, and view choices persist
+across reloads. The show-more row is a normal cursor stop: Enter toggles it, →
+opens the list, and ← folds it.
 
 ## Limits worth knowing
 
@@ -92,6 +100,10 @@ the shipped browser hosted are gone while this plugin is enabled:
 - **Open in file manager** needs a Host desktop: the folder opens on the machine
   running the Harness, including when you are browsing from another machine. A
   Host without a desktop reports the failure in the sidebar.
+- The session list cap is fixed at five and applies per list: a workspace's loose
+  Sessions, each session folder's own Sessions, and the ungrouped bucket. A
+  workspace with several session folders can therefore show more than five rows.
+  Pinned, currently open, running, waiting, unread, and failed rows never hide.
 
 Session verbs themselves are **not** reimplemented: each row's `…` is the shared
 `contextMenu.button` factory, so the native menu — rename, pin, mark read, fork,
@@ -111,4 +123,4 @@ workspace assignments, per-workspace session folders, and rules) in a single
 global slot under `<DSH_HOME>/storages/`. Every mutation is validated against the
 schema and the tree invariants before it is written, and the Host echoes the
 authoritative document back. Only viewing preferences (mode, order, archive
-filter, collapse set, search text) live in `localStorage`.
+filter, collapse set, opened session lists, search text) live in `localStorage`.

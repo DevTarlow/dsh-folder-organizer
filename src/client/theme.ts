@@ -205,6 +205,22 @@ export const STYLES = `
    erase it. */
 .dfo-row--session[data-current="true"] { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
 .dfo-row--session[data-current="true"] > .dfo-name { color: var(--dsw-alias-label-primary); }
+.dfo-row--more { color: var(--dsw-alias-label-secondary); }
+.dfo-row--more > .dfo-more-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  flex: 0 0 auto;
+  padding: 0;
+  border: 0;
+  border-radius: 5px;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  font-size: 12.5px;
+  cursor: pointer;
+}
+.dfo-row--more > .dfo-more-btn:hover { color: var(--dsw-alias-label-primary); }
 .dfo-meta {
   flex: 0 0 auto;
   font-size: 10.5px;

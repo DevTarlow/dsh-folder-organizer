@@ -23,7 +23,7 @@ import type { OrganizerNav } from '../nav.ts'
 import type { ViewStoreHandle } from '../stores.ts'
 import type { SessionRowState } from '../native/tree.ts'
 import { currentRowSessionId, deriveGroups } from '../native/tree.ts'
-import { project, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
+import { capSessionList, project, SESSION_LIST_LIMIT, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
 import type {
   FolderNode, NativeGroupFacts, NativeSessionRow, SessionFolderNode, SidebarNode, WorkspaceNode,
 } from '../../shared/organize.ts'
@@ -34,7 +34,7 @@ import { STYLES } from '../theme.ts'
 import { BackupDialog, BulkArchiveDialog, ConfirmDialog, FolderSettingsDialog, MoveDialog, NameDialog } from './dialogs.tsx'
 import type { BulkItem, MoveOption } from './dialogs.tsx'
 import { MenuItem, Popover } from './primitives.tsx'
-import { BucketRow, FolderLikeRow, SessionRow, StylePopover, WorkspaceRow } from './rows.tsx'
+import { BucketRow, FolderLikeRow, MoreRow, SessionRow, StylePopover, WorkspaceRow } from './rows.tsx'
 import type { DragPayload, DropTarget, DropZone, MenuAction, RowsContext, RowDragProps, StyleTarget } from './rows.tsx'
 
 /** The organizer's props: framework shares plus the inject face. */
@@ -52,6 +52,17 @@ type RenderRow =
   | { readonly kind: 'workspace'; readonly key: string; readonly depth: number; readonly node: WorkspaceNode; readonly parentFolderId: string | null }
   | { readonly kind: 'bucket'; readonly key: string; readonly depth: number; readonly id: string; readonly label: string; readonly count: number }
   | { readonly kind: 'session'; readonly key: string; readonly depth: number; readonly node: NativeSessionRow; readonly workspace: WorkspaceNode }
+  | { readonly kind: 'more'; readonly key: string; readonly depth: number; readonly containerId: string; readonly count: number; readonly expanded: boolean }
+
+/** Collapse and list-fold state the flatten pass reads. */
+interface FlattenState {
+  /** Folder, workspace, and bucket ids the operator collapsed. */
+  readonly collapsed: ReadonlySet<string>
+  /** Session lists the operator opened past the cap. */
+  readonly expanded: ReadonlySet<string>
+  /** Quiet rows each list shows before folding; infinite while filtering. */
+  readonly sessionLimit: number
+}
 
 /** What a Move dialog moves. */
 interface MoveSubject {
@@ -103,10 +114,10 @@ function childSessionFolders(document: OrganizerDocument, workspaceId: string, p
     .sort((a, b) => a.order - b.order)
 }
 
-/** Flatten a projected forest into the render list, honouring collapse. */
+/** Flatten a projected forest into the render list, honouring collapse and list folds. */
 function flatten(
   nodes: readonly SidebarNode[],
-  collapsed: ReadonlySet<string>,
+  state: FlattenState,
   out: RenderRow[],
   depth: number,
   parentFolderId: string | null,
@@ -115,26 +126,24 @@ function flatten(
     switch (node.kind) {
       case 'folder':
         out.push({ kind: 'folder', key: node.id, depth, node })
-        if (!collapsed.has(node.id)) flatten(node.children, collapsed, out, depth + 1, node.id)
+        if (!state.collapsed.has(node.id)) flatten(node.children, state, out, depth + 1, node.id)
         break
       case 'unfiled':
         out.push({ kind: 'bucket', key: node.id, depth, id: node.id, label: node.name, count: node.count })
-        if (!collapsed.has(node.id)) {
+        if (!state.collapsed.has(node.id)) {
           for (const child of node.children) {
-            if (child.kind === 'workspace') pushWorkspace(child, collapsed, out, depth + 1, null)
+            if (child.kind === 'workspace') pushWorkspace(child, state, out, depth + 1, null)
           }
         }
         break
       case 'workspace':
         if (node.group.workspaceId === undefined) {
           out.push({ kind: 'bucket', key: node.id, depth, id: node.id, label: '', count: node.count })
-          if (!collapsed.has(node.id)) {
-            for (const session of node.sessions) {
-              out.push({ kind: 'session', key: `session:${node.id}:${session.id}`, depth: depth + 1, node: session, workspace: node })
-            }
+          if (!state.collapsed.has(node.id)) {
+            pushSessionList(state, node, node.sessions, `workspace:${node.id}`, out, depth + 1)
           }
         } else {
-          pushWorkspace(node, collapsed, out, depth, parentFolderId)
+          pushWorkspace(node, state, out, depth, parentFolderId)
         }
         break
       default:
@@ -146,33 +155,52 @@ function flatten(
 /** Append one workspace and, when expanded, its session folders and sessions. */
 function pushWorkspace(
   node: WorkspaceNode,
-  collapsed: ReadonlySet<string>,
+  state: FlattenState,
   out: RenderRow[],
   depth: number,
   parentFolderId: string | null,
 ): void {
   out.push({ kind: 'workspace', key: node.id, depth, node, parentFolderId })
-  if (collapsed.has(node.id)) return
-  for (const folder of node.sessionFolders) pushSessionFolder(folder, node, collapsed, out, depth + 1)
-  for (const session of node.sessions) {
-    out.push({ kind: 'session', key: `session:${node.id}:${session.id}`, depth: depth + 1, node: session, workspace: node })
-  }
+  if (state.collapsed.has(node.id)) return
+  for (const folder of node.sessionFolders) pushSessionFolder(folder, node, state, out, depth + 1)
+  pushSessionList(state, node, node.sessions, `workspace:${node.id}`, out, depth + 1)
 }
 
 /** Append one session folder, its children, and its sessions. */
 function pushSessionFolder(
   node: SessionFolderNode,
   workspace: WorkspaceNode,
-  collapsed: ReadonlySet<string>,
+  state: FlattenState,
   out: RenderRow[],
   depth: number,
 ): void {
   out.push({ kind: 'sessionFolder', key: node.id, depth, node, workspace })
-  if (collapsed.has(node.id)) return
-  for (const child of node.children) pushSessionFolder(child, workspace, collapsed, out, depth + 1)
-  for (const session of node.sessions) {
-    out.push({ kind: 'session', key: `session:${workspace.id}:${session.id}`, depth: depth + 1, node: session, workspace })
+  if (state.collapsed.has(node.id)) return
+  for (const child of node.children) pushSessionFolder(child, workspace, state, out, depth + 1)
+  pushSessionList(state, workspace, node.sessions, `sessionFolder:${node.id}`, out, depth + 1)
+}
+
+/**
+ * Append one list of sessions, folding the quiet tail behind an expander.
+ *
+ * Protected rows (your place, a pin, something asking for you) never fold, so a
+ * list only gets an expander when ordinary rows are hidden.
+ */
+function pushSessionList(
+  state: FlattenState,
+  workspace: WorkspaceNode,
+  sessions: readonly NativeSessionRow[],
+  containerId: string,
+  out: RenderRow[],
+  depth: number,
+): void {
+  const expanded = state.expanded.has(containerId)
+  const capped = capSessionList(sessions, state.sessionLimit)
+  for (const session of expanded ? sessions : capped.visible) {
+    out.push({ kind: 'session', key: `session:${workspace.id}:${session.id}`, depth, node: session, workspace })
   }
+  if (capped.hidden === 0) return
+  out.push({ kind: 'more', key: `more:${containerId}`, depth, containerId, count: capped.hidden, expanded })
 }
 
 /** Every collapsible id in a projected forest. */
@@ -233,6 +261,11 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
   const document = ui.state?.document ?? emptyDocument()
   const persisted = ui.state?.persisted ?? true
   const collapsed = useMemo(() => new Set(view.collapsed), [view.collapsed])
+  // Persisted state from before the field existed loads without the array at
+  // runtime (the whole snapshot is replaced), so guard the read.
+  const expanded = useMemo(() => new Set(Array.isArray(view.expanded) ? view.expanded : []), [view.expanded])
+  // A search must never hide a match behind a click, so it lifts the cap.
+  const sessionLimit = view.query.trim() === '' ? SESSION_LIST_LIMIT : Number.POSITIVE_INFINITY
   const rowState: SessionRowState = useMemo(() => ({
     pinnedSessionIds: workspaceSnapshot.pinnedSessionIds,
     archivedSessionIds: workspaceSnapshot.archivedSessionIds,
@@ -259,9 +292,9 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
 
   const rows = useMemo<RenderRow[]>(() => {
     const out: RenderRow[] = []
-    flatten(projected.nodes, collapsed, out, 0, null)
+    flatten(projected.nodes, { collapsed, expanded, sessionLimit }, out, 0, null)
     return out
-  }, [projected.nodes, collapsed])
+  }, [projected.nodes, collapsed, expanded, sessionLimit])
 
   const currentSessionId = useMemo(() => currentRowSessionId(list), [list])
 
@@ -294,6 +327,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
   }, [view.query, nav])
 
   const toggleCollapse = useCallback((id: string) => { actions.toggleCollapsed(id) }, [actions])
+  const toggleExpanded = useCallback((id: string) => { actions.toggleExpanded(id) }, [actions])
   const isCollapsed = useCallback((id: string) => collapsed.has(id), [collapsed])
 
   const activateWorkspace = useCallback((node: WorkspaceNode) => {
@@ -690,6 +724,9 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       case 'session':
         activateSession(row.node)
         break
+      case 'more':
+        toggleExpanded(row.containerId)
+        break
     }
   }
 
@@ -725,13 +762,19 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       case 'ArrowRight':
         if (row === undefined) return
         event.preventDefault()
-        if (collapsed.has(row.key)) toggleCollapse(row.key)
+        if (row.kind === 'more') {
+          if (!row.expanded) toggleExpanded(row.containerId)
+        } else if (collapsed.has(row.key)) toggleCollapse(row.key)
         else moveTo(activeIndex + 1)
         return
       case 'ArrowLeft': {
         if (row === undefined) return
         event.preventDefault()
-        if (!collapsed.has(row.key) && rows[activeIndex + 1]?.depth === row.depth + 1) {
+        if (row.kind === 'more' && row.expanded) {
+          toggleExpanded(row.containerId)
+          return
+        }
+        if (row.kind !== 'more' && !collapsed.has(row.key) && rows[activeIndex + 1]?.depth === row.depth + 1) {
           toggleCollapse(row.key)
           return
         }
@@ -1169,6 +1212,19 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
               row.workspace.id === UNGROUPED_NODE_ID ? null : { kind: 'session', workspaceId: row.workspace.id, sessionId: row.node.id },
               { id: row.workspace.id, kind: 'workspace', workspaceId: row.workspace.id },
             )}
+          />
+        )
+      case 'more':
+        return (
+          <MoreRow
+            key={row.key}
+            rowKey={`row-${row.key}`}
+            rowId={row.key}
+            depth={row.depth}
+            count={row.count}
+            expanded={row.expanded}
+            ctx={rowsContext}
+            onToggle={() => toggleExpanded(row.containerId)}
           />
         )
     }
