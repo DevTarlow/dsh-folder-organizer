@@ -204,6 +204,31 @@ export interface FoldedSessionList extends CappedSessionList {
  * @returns Rows to render, the hidden count, and whether to render an expander.
  */
 export declare function foldSessionList(sessions: readonly NativeSessionRow[], limit: number, expanded: boolean): FoldedSessionList;
+/** The collapse and opened-session-list sets a bulk view action rewrites. */
+export interface CollapseView {
+    /** Ids of collapsed folders, session folders, workspaces and buckets. */
+    collapsed: string[];
+    /** Ids of session lists the operator opened past the cap. */
+    expanded: string[];
+}
+/**
+ * Fold every container and drop the session lists the operator had opened.
+ *
+ * Bulk collapse folds Session lists too, so reopening a folder does not bring
+ * back lists that were open before; bulk expand reopens only containers, so a
+ * list stays folded until the operator opens it again. Both sets are returned
+ * together so a caller cannot persist a mismatched pair.
+ * @param view - Current collapse and opened-list sets.
+ * @param ids - Container ids to collapse, in addition to the current set.
+ * @returns The next sets, with `expanded` empty.
+ */
+export declare function collapseView(view: CollapseView, ids: readonly string[]): CollapseView;
+/**
+ * Reopen every container without touching the opened session lists.
+ * @param view - Current collapse and opened-list sets.
+ * @returns The next sets, with `collapsed` empty and `expanded` preserved.
+ */
+export declare function expandView(view: CollapseView): CollapseView;
 /** Roll one session list up. */
 export declare function rollUpSessions(sessions: readonly NativeSessionRow[]): ActivityRollup;
 /** Mark ids present anywhere in a forest, for collapse defaults and tests. */

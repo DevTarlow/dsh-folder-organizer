@@ -271,6 +271,41 @@ export function foldSessionList(
   }
 }
 
+/** The collapse and opened-session-list sets a bulk view action rewrites. */
+export interface CollapseView {
+  /** Ids of collapsed folders, session folders, workspaces and buckets. */
+  collapsed: string[]
+  /** Ids of session lists the operator opened past the cap. */
+  expanded: string[]
+}
+
+/**
+ * Fold every container and drop the session lists the operator had opened.
+ *
+ * Bulk collapse folds Session lists too, so reopening a folder does not bring
+ * back lists that were open before; bulk expand reopens only containers, so a
+ * list stays folded until the operator opens it again. Both sets are returned
+ * together so a caller cannot persist a mismatched pair.
+ * @param view - Current collapse and opened-list sets.
+ * @param ids - Container ids to collapse, in addition to the current set.
+ * @returns The next sets, with `expanded` empty.
+ */
+export function collapseView(view: CollapseView, ids: readonly string[]): CollapseView {
+  return {
+    collapsed: [...new Set([...view.collapsed, ...ids])],
+    expanded: [],
+  }
+}
+
+/**
+ * Reopen every container without touching the opened session lists.
+ * @param view - Current collapse and opened-list sets.
+ * @returns The next sets, with `collapsed` empty and `expanded` preserved.
+ */
+export function expandView(view: CollapseView): CollapseView {
+  return { collapsed: [], expanded: [...view.expanded] }
+}
+
 /** Empty roll-up accumulator. */
 const ZERO: ActivityRollup = { running: 0, pending: 0, unread: 0, total: 0 }
 

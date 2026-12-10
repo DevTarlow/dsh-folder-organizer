@@ -7,6 +7,8 @@ import { describe, it } from 'node:test'
 import {
   capSessionList,
   collectFolderIds,
+  collapseView,
+  expandView,
   foldSessionList,
   resolveSessionListLimit,
   SESSION_LIST_LIMITS,
@@ -180,6 +182,29 @@ describe('foldSessionList', () => {
     assert.deepEqual(result.visible, rows)
     assert.equal(result.hidden, 0)
     assert.equal(result.expander, false)
+  })
+})
+
+describe('collapseView and expandView', () => {
+  it('collapse all empties the opened session lists', () => {
+    const next = collapseView(
+      { collapsed: ['folder-a'], expanded: ['workspace:w1', 'sessionFolder:sf1'] },
+      ['folder-a', 'folder-b'],
+    )
+    assert.deepEqual(next.collapsed, ['folder-a', 'folder-b'])
+    assert.deepEqual(next.expanded, [])
+  })
+
+  it('expand all only clears collapsed and leaves expanded untouched', () => {
+    const next = expandView({ collapsed: ['folder-a', 'sf1'], expanded: ['workspace:w1'] })
+    assert.deepEqual(next.collapsed, [])
+    assert.deepEqual(next.expanded, ['workspace:w1'])
+  })
+
+  it('round-trips the original view when collapse all is followed by expand all', () => {
+    const original = { collapsed: [], expanded: [] }
+    const collapsed = collapseView(original, ['folder-a', 'sf1'])
+    assert.deepEqual(expandView(collapsed), original)
   })
 })
 

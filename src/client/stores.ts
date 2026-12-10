@@ -14,7 +14,7 @@
 import { createSnapshotStore, defineStore } from '@deepseek-ai/dsh-client-store'
 import type { EngineStoreHandle, SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ArchivedFilter } from './native/tree.ts'
-import { SESSION_LIST_LIMIT } from '../shared/organize.ts'
+import { collapseView, expandView, SESSION_LIST_LIMIT } from '../shared/organize.ts'
 import type { SessionListLimit } from '../shared/organize.ts'
 import type { OrganizerState } from '../shared/protocol.ts'
 
@@ -114,12 +114,15 @@ export function createViewStore(): EngineStoreHandle<ViewState, ViewActions> {
           : [...draft.collapsed, id]
       },
       collapseAll: (draft, ids) => {
-        draft.collapsed = [...new Set([...draft.collapsed, ...ids])]
-        // Collapse all folds opened Session lists too; Expand all only reopens
-        // containers, so a list stays folded until the operator opens it again.
-        draft.expanded = []
+        const next = collapseView(draft, ids)
+        draft.collapsed = next.collapsed
+        draft.expanded = next.expanded
       },
-      expandAll: (draft) => { draft.collapsed = [] },
+      expandAll: (draft) => {
+        const next = expandView(draft)
+        draft.collapsed = next.collapsed
+        draft.expanded = next.expanded
+      },
       // Persistence replaces the whole state, so a stored document from before
       // this field existed loads with no array at runtime despite the type.
       toggleExpanded: (draft, id) => {
