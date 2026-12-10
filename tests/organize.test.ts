@@ -8,6 +8,8 @@ import {
   capSessionList,
   collectFolderIds,
   foldSessionList,
+  resolveSessionListLimit,
+  SESSION_LIST_LIMITS,
   SESSION_LIST_LIMIT,
   project,
   rollUpSessions,
@@ -178,6 +180,18 @@ describe('foldSessionList', () => {
     assert.deepEqual(result.visible, rows)
     assert.equal(result.hidden, 0)
     assert.equal(result.expander, false)
+  })
+})
+
+describe('resolveSessionListLimit', () => {
+  it('keeps every offered cap', () => {
+    for (const limit of SESSION_LIST_LIMITS) assert.equal(resolveSessionListLimit(limit), limit)
+  })
+
+  it('falls back to five for a missing or unknown stored value', () => {
+    assert.equal(resolveSessionListLimit(undefined), SESSION_LIST_LIMIT)
+    assert.equal(resolveSessionListLimit(4), SESSION_LIST_LIMIT)
+    assert.equal(resolveSessionListLimit('8'), SESSION_LIST_LIMIT)
   })
 })
 

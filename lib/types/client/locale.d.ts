@@ -41,6 +41,8 @@ export declare const zh: {
     'group.archived.hide': string;
     'group.archived.show': string;
     'group.archived.only': string;
+    'group.sessionLimit': string;
+    'sessionLimit.option': string;
     unfiled: string;
     unfiledSessions: string;
     ungrouped: string;

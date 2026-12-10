@@ -4,8 +4,9 @@
  *
  * The Host is the single source of truth for organizer data; nothing about the
  * document is written to `localStorage`. Only ephemeral viewing state — mode,
- * ordering, archive filter, collapse set, and the search query — lives here, and
- * collapse state is exactly the "fallback" the design permits.
+ * ordering, archive filter, collapse set, opened session lists, session-list
+ * length, and the search query — lives here, and collapse state is exactly the
+ * "fallback" the design permits.
  *
  * @module dsh-folder-organizer/client/stores
  */
@@ -13,6 +14,8 @@
 import { createSnapshotStore, defineStore } from '@deepseek-ai/dsh-client-store'
 import type { EngineStoreHandle, SnapshotStore } from '@deepseek-ai/dsh-client-store'
 import type { ArchivedFilter } from './native/tree.ts'
+import { SESSION_LIST_LIMIT } from '../shared/organize.ts'
+import type { SessionListLimit } from '../shared/organize.ts'
 import type { OrganizerState } from '../shared/protocol.ts'
 
 /** Lifecycle of the document fetch. */
@@ -53,10 +56,12 @@ export interface ViewState {
   /** Ids of collapsed folders, session folders, workspaces and buckets. */
   collapsed: string[]
   /**
-   * Session lists the operator opened past the five-row cap, keyed
-   * `workspace:<id>` or `sessionFolder:<id>`.
+   * Session lists the operator opened past the cap, keyed `workspace:<id>` or
+   * `sessionFolder:<id>`.
    */
   expanded: string[]
+  /** Quiet Session rows each list shows before its "Show N more" row. */
+  sessionLimit: SessionListLimit
   /** The local metadata filter (never persisted across reloads deliberately). */
   query: string
 }
@@ -71,6 +76,7 @@ type ViewActions = {
   collapseAll: (draft: ViewState, ids: readonly string[]) => void
   expandAll: (draft: ViewState) => void
   toggleExpanded: (draft: ViewState, id: string) => void
+  setSessionLimit: (draft: ViewState, limit: SessionListLimit) => void
   setQuery: (draft: ViewState, query: string) => void
 }
 
@@ -89,6 +95,7 @@ export function createViewStore(): EngineStoreHandle<ViewState, ViewActions> {
       archivedFilter: 'default',
       collapsed: [],
       expanded: [],
+      sessionLimit: SESSION_LIST_LIMIT,
       query: '',
     }),
     persist: 'dsh.folder-organizer.view.v1',
@@ -108,6 +115,9 @@ export function createViewStore(): EngineStoreHandle<ViewState, ViewActions> {
       },
       collapseAll: (draft, ids) => {
         draft.collapsed = [...new Set([...draft.collapsed, ...ids])]
+        // Collapse all folds opened Session lists too; Expand all only reopens
+        // containers, so a list stays folded until the operator opens it again.
+        draft.expanded = []
       },
       expandAll: (draft) => { draft.collapsed = [] },
       // Persistence replaces the whole state, so a stored document from before
@@ -118,6 +128,7 @@ export function createViewStore(): EngineStoreHandle<ViewState, ViewActions> {
           ? current.filter(entry => entry !== id)
           : [...current, id]
       },
+      setSessionLimit: (draft, limit) => { draft.sessionLimit = limit },
       setQuery: (draft, query) => { draft.query = query },
     },
   })

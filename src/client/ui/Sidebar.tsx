@@ -23,7 +23,7 @@ import type { OrganizerNav } from '../nav.ts'
 import type { ViewStoreHandle } from '../stores.ts'
 import type { SessionRowState } from '../native/tree.ts'
 import { currentRowSessionId, deriveGroups } from '../native/tree.ts'
-import { foldSessionList, project, SESSION_LIST_LIMIT, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
+import { foldSessionList, project, resolveSessionListLimit, SESSION_LIST_LIMITS, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
 import type {
   FolderNode, NativeGroupFacts, NativeSessionRow, SessionFolderNode, SidebarNode, WorkspaceNode,
 } from '../../shared/organize.ts'
@@ -264,8 +264,9 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
   // Persisted state from before the field existed loads without the array at
   // runtime (the whole snapshot is replaced), so guard the read.
   const expanded = useMemo(() => new Set(Array.isArray(view.expanded) ? view.expanded : []), [view.expanded])
+  const preferredSessionLimit = resolveSessionListLimit(view.sessionLimit)
   // A search must never hide a match behind a click, so it lifts the cap.
-  const sessionLimit = view.query.trim() === '' ? SESSION_LIST_LIMIT : Number.POSITIVE_INFINITY
+  const sessionLimit = view.query.trim() === '' ? preferredSessionLimit : Number.POSITIVE_INFINITY
   const rowState: SessionRowState = useMemo(() => ({
     pinnedSessionIds: workspaceSnapshot.pinnedSessionIds,
     archivedSessionIds: workspaceSnapshot.archivedSessionIds,
@@ -1003,6 +1004,17 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
             <MenuItem checked={view.archivedFilter === 'default'} onSelect={() => { actions.setArchivedFilter('default'); setViewMenu(false) }}>{t('group.archived.hide')}</MenuItem>
             <MenuItem checked={view.archivedFilter === 'show'} onSelect={() => { actions.setArchivedFilter('show'); setViewMenu(false) }}>{t('group.archived.show')}</MenuItem>
             <MenuItem checked={view.archivedFilter === 'only'} onSelect={() => { actions.setArchivedFilter('only'); setViewMenu(false) }}>{t('group.archived.only')}</MenuItem>
+            <div className="dfo-menu-sep" role="separator" />
+            <div className="dfo-popover-title">{t('group.sessionLimit')}</div>
+            {SESSION_LIST_LIMITS.map(limit => (
+              <MenuItem
+                key={limit}
+                checked={preferredSessionLimit === limit}
+                onSelect={() => { actions.setSessionLimit(limit); setViewMenu(false) }}
+              >
+                {t('sessionLimit.option', { count: limit })}
+              </MenuItem>
+            ))}
             {projected.flatFallback
               ? null
               : (

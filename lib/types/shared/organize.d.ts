@@ -139,13 +139,18 @@ export interface ProjectResult {
 export declare const UNGROUPED_NODE_ID = "\0ungrouped";
 /** The unfiled bucket's stable row id. */
 export declare const UNFILED_NODE_ID = "\0unfiled";
+/** The quiet-row caps the view menu offers, smallest to largest. */
+export declare const SESSION_LIST_LIMITS: readonly [3, 5, 8, 10];
+/** One quiet-row cap the view menu can select. */
+export type SessionListLimit = (typeof SESSION_LIST_LIMITS)[number];
 /**
- * Quiet Session rows one list shows before the region folds the rest behind a
- * "Show N more" row. The cap is per list (a workspace's loose Sessions, one
- * session folder's own Sessions, the ungrouped bucket), not per workspace
- * subtree: sessions a person filed into a folder stay visible in that folder.
+ * The default number of quiet Session rows one list shows before the region
+ * folds the rest behind a "Show N more" row. The cap is per list (a workspace's
+ * loose Sessions, one session folder's own Sessions, the ungrouped bucket), not
+ * per workspace subtree: sessions a person filed into a folder stay visible in
+ * that folder.
  */
-export declare const SESSION_LIST_LIMIT = 5;
+export declare const SESSION_LIST_LIMIT: SessionListLimit;
 /** A Session list split into the rows to render and how many the cap hides. */
 export interface CappedSessionList {
     /** Rows to render now, in native order. */
@@ -172,6 +177,16 @@ export declare function isAlwaysVisibleSession(row: NativeSessionRow): boolean;
  * @returns The visible rows and the hidden count.
  */
 export declare function capSessionList(sessions: readonly NativeSessionRow[], limit?: number): CappedSessionList;
+/**
+ * Pick a usable cap from untrusted persisted state.
+ *
+ * A view store written before the setting existed has no `sessionLimit`, and a
+ * hand-edited value may name a cap the menu does not offer; both fall back to
+ * the default.
+ * @param value - Stored cap, if any.
+ * @returns One of {@link SESSION_LIST_LIMITS}.
+ */
+export declare function resolveSessionListLimit(value: unknown): SessionListLimit;
 /** A Session list after the fold decision: rows to render and expander state. */
 export interface FoldedSessionList extends CappedSessionList {
     /** Whether the list needs the "Show N more" / "Show fewer" row. */
