@@ -370,7 +370,34 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
     return { icon: target.icon, color: target.color, onPick: apply }
   }, [api, document, ui.state?.derived])
 
+  /**
+   * Create a workspace and file it into one folder.
+   *
+   * The picker is the same Host flow as the header **+**; the assignment is
+   * explicit so an auto-file rule cannot take the new row somewhere else.
+   */
+  const addWorkspaceToFolder = useCallback(async (folderId: string): Promise<void> => {
+    let workspaceId: string | null
+    try {
+      workspaceId = await nav.addWorkspace()
+    } catch (error) {
+      api.report(error)
+      return
+    }
+    if (workspaceId === null) return
+    const index = workspaceEndIndex(document.workspaceAssignments, folderId, workspaceId)
+    try {
+      await api.assignWorkspace(workspaceId, folderId, index)
+    } catch {
+      // The API facade reports its own failure; do not report it a second time.
+      return
+    }
+    // Reveal the folder so the new row is visible when it was collapsed.
+    actions.setCollapsed(folderId, false)
+  }, [actions, api, document.workspaceAssignments, nav])
+
   const folderMenu = useCallback((node: FolderNode): MenuAction[] => [
+    { id: 'add-workspace', label: t('action.addWorkspace'), icon: <Icon name="plus" size={13} />, run: () => { void addWorkspaceToFolder(node.id) } },
     { id: 'new-subfolder', label: t('menu.newSubfolder'), icon: <Icon name="folder-plus" size={13} />, run: () => setDialog({ kind: 'newFolder', parentId: node.id }) },
     { id: 'rename', label: t('menu.rename'), icon: <Icon name="sort" size={13} />, run: () => setDialog({ kind: 'renameFolder', id: node.id, name: node.name }) },
     {
@@ -389,7 +416,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       run: () => openBulk({ kind: 'folder', name: node.name, workspaceIds: workspaceIdsOf(node) }),
     },
     { id: 'delete', label: t('menu.delete'), icon: <Icon name="close" size={13} />, danger: true, run: () => setDialog({ kind: 'deleteFolder', id: node.id, name: node.name }) },
-  ], [document, t])
+  ], [addWorkspaceToFolder, document, t])
 
   const sessionFolderMenu = useCallback((node: SessionFolderNode, workspaceId: string): MenuAction[] => [
     { id: 'new-subfolder', label: t('menu.newSubfolder'), icon: <Icon name="folder-plus" size={13} />, run: () => setDialog({ kind: 'newSessionFolder', workspaceId, parentId: node.id }) },

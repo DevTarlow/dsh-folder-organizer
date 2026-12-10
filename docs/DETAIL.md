@@ -43,6 +43,8 @@ familiar flat Workspace list with no organizer chrome.
   with the reason for each skip.
 - **Add workspace.** The header's **+** runs the Host directory picker and adopts
   the chosen directory, so the region never needs the sidebar directory-flow hole.
+  A folder's `…` menu offers **Add workspace** too, filing the result into that
+  folder.
 - **Auto-file rules.** A folder may carry a path prefix or glob (`~/work/*`,
   `/srv/**`). Workspaces with **no manual assignment** are claimed on read, so
   changing a rule re-files retroactively and never overrides a manual choice.
@@ -65,7 +67,7 @@ Everything is in the sidebar region that normally lists Workspaces and Sessions:
 | Collapse everything | Header **View options** → **Collapse all** folds folders and opened session lists; **Expand all** reopens folders only |
 | See every session | **Show N more** under a workspace or session folder, then **Show fewer** to fold it back |
 | Auto-file rule | A folder's `…` menu → *Auto-file rule…* |
-| Add a workspace | Header **+** (uses the Host directory picker) |
+| Add a workspace | Header **+**, or a folder's `…` menu → *Add workspace* (the new workspace is filed into that folder) |
 | Back up / restore | Header gear → *Folder layout*; importing asks before replacing the current layout |
 
 Keyboard: the list is one tab stop. Arrow keys move a cursor (`aria-activedescendant`),

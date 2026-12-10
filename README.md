@@ -6,7 +6,7 @@
 
 Nested, Host-persisted, display-only folders for the DeepSeek Harness sidebar.
 
-I built this so you can organize flat Workspaces into folders, file each Workspace's Sessions into their own folders, give either an icon and accent colour, and see live activity rolled up onto collapsed folders. The Session you are viewing stays banded in place, so the sidebar always shows where you are. Long session lists stay short: a Workspace or session folder shows the number of quiet Sessions you choose (3, 5, 8, or 10, five by default) and a **Show N more** row for the rest, while pins, running, waiting, unread, and the Session you are viewing always stay visible. Nothing on disk is renamed or moved, and deleting a folder promotes its subfolders and unfiles its members.
+I built this so you can organize flat Workspaces into folders, file each Workspace's Sessions into their own folders, give either an icon and accent colour, and see live activity rolled up onto collapsed folders. The Session you are viewing stays banded in place, so the sidebar always shows where you are. Long session lists stay short: a Workspace or session folder shows the number of quiet Sessions you choose (3, 5, 8, or 10, five by default) and a **Show N more** row for the rest, while pins, running, waiting, unread, and the Session you are viewing always stay visible. Nothing on disk is renamed or moved, and deleting a folder promotes its subfolders and unfiles its members. A folder's `…` menu can add a workspace straight into that folder, using the same Host directory picker as the header **+**.
 
 <p align="center">
   <img src="screenshot1.png" alt="Workspaces sidebar with folders and nested workspaces" valign="top">
@@ -84,7 +84,7 @@ Note: `npm test` runs `node --test tests/*.test.ts` directly. System Node 22 wit
 - Shadows `sidebar.workspaces` (`single` slot at priority `-10`), so plugins targeting `sidebar.workspaces.session.row.action`, `sidebar.session.row.leading`, `sidebar.session.row.trailing`, or `sidebar.session.row.hover` register without error but are not rendered while this plugin is active.
 - Each Workspace and session folder shows the number of quiet Sessions you choose (3, 5, 8, or 10, five by default) before its **Show N more** row; choose it in the header **View options** menu. The cap is per list, so a Workspace with several session folders can still show more than that many rows.
 - No server push: edits from another tab or client show up when the window regains focus/visibility or on the next mutation.
-- Built-in **Search sessions** and **Add workspace** keyboard shortcuts still target the shadowed native controls; use the sidebar's own search field and **+** / **New folder** buttons instead.
+- Built-in **Search sessions** and **Add workspace** keyboard shortcuts still target the shadowed native controls; use the sidebar's own search field, the **+** / **New folder** buttons, or a folder's `…` menu instead.
 
 Full user-facing behavior and limits: [docs/DETAIL.md](docs/DETAIL.md).
 

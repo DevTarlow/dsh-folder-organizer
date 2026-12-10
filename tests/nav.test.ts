@@ -16,6 +16,54 @@ function contextWith(remote: unknown): Parameters<typeof createNav>[0] {
   return { get: (name: string) => (name === 'remote' ? remote : undefined) } as unknown as Parameters<typeof createNav>[0]
 }
 
+/** A client context with the workspace picker and create seams. */
+function contextWithWorkspaces(options: {
+  pickDirectory: () => Promise<string | null>
+  create: (input: { path: string }) => Promise<{ workspaceId: string }>
+}): Parameters<typeof createNav>[0] {
+  return {
+    get: () => undefined,
+    uiWorkspace: { pickDirectory: options.pickDirectory },
+    workspaces: { create: options.create },
+  } as unknown as Parameters<typeof createNav>[0]
+}
+
+describe('addWorkspace', () => {
+  it('returns the created workspace id and forwards the picked path', async () => {
+    const paths: string[] = []
+    const nav = createNav(contextWithWorkspaces({
+      pickDirectory: async () => '/work/new',
+      create: async (input) => {
+        paths.push(input.path)
+        return { workspaceId: 'w-new' }
+      },
+    }))
+    assert.equal(await nav.addWorkspace(), 'w-new')
+    assert.deepEqual(paths, ['/work/new'])
+  })
+
+  it('returns null and creates nothing when the picker is cancelled', async () => {
+    let created = false
+    const nav = createNav(contextWithWorkspaces({
+      pickDirectory: async () => null,
+      create: async () => {
+        created = true
+        return { workspaceId: 'w-new' }
+      },
+    }))
+    assert.equal(await nav.addWorkspace(), null)
+    assert.equal(created, false)
+  })
+
+  it('propagates a create failure', async () => {
+    const nav = createNav(contextWithWorkspaces({
+      pickDirectory: async () => '/work/new',
+      create: async () => { throw new Error('workspace create failed') },
+    }))
+    await assert.rejects(() => nav.addWorkspace(), /workspace create failed/)
+  })
+})
+
 describe('openInFileManager', () => {
   it('asks the Host to open the directory itself', async () => {
     const requests: OpenRequest[] = []

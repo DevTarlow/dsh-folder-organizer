@@ -47,8 +47,12 @@ export interface OrganizerNav {
   openWorkspace(workspaceId: string): void
   /** Open (or reuse) a workspace's blank session. */
   startSession(workspaceId?: string): void
-  /** Pick a host directory and adopt it as a workspace. */
-  addWorkspace(): Promise<void>
+  /**
+   * Pick a host directory and adopt it as a workspace.
+   * @returns The created or idempotently resolved workspace id, or null when
+   * the picker was cancelled.
+   */
+  addWorkspace(): Promise<string | null>
   /** Open a workspace's directory in the Host desktop's file manager. */
   openInFileManager(path: string): Promise<void>
   /** Rename a Host workspace through the controller. */
@@ -86,8 +90,9 @@ export function createNav(ctx: Context): OrganizerNav {
     },
     addWorkspace: async () => {
       const path = await ctx.uiWorkspace.pickDirectory()
-      if (path === null) return
-      await ctx.workspaces.create({ path })
+      if (path === null) return null
+      const workspace = await ctx.workspaces.create({ path })
+      return String(workspace.workspaceId)
     },
     openInFileManager: async (path) => {
       // Resolving `session` on the `remote` service is a guarded namespace
