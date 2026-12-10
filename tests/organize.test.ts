@@ -7,6 +7,7 @@ import { describe, it } from 'node:test'
 import {
   capSessionList,
   collectFolderIds,
+  foldSessionList,
   SESSION_LIST_LIMIT,
   project,
   rollUpSessions,
@@ -79,6 +80,11 @@ function outline(nodes: ProjectNodes): string[] {
   return out
 }
 
+/** Quiet rows named `s1..sn`. */
+function quiet(count: number): NativeSessionRow[] {
+  return Array.from({ length: count }, (_, index) => session(`s${index + 1}`))
+}
+
 describe('rollUpSessions', () => {
   it('counts running, pending and unread separately', () => {
     assert.deepEqual(rollUpSessions([
@@ -91,11 +97,6 @@ describe('rollUpSessions', () => {
 })
 
 describe('capSessionList', () => {
-  /** Quiet rows named `s1..sn`. */
-  function quiet(count: number): NativeSessionRow[] {
-    return Array.from({ length: count }, (_, index) => session(`s${index + 1}`))
-  }
-
   it('keeps a list at the limit whole', () => {
     const rows = quiet(SESSION_LIST_LIMIT)
     assert.deepEqual(capSessionList(rows), { visible: rows, hidden: 0 })
@@ -151,6 +152,32 @@ describe('capSessionList', () => {
 
   it('has nothing to hide in an empty list', () => {
     assert.deepEqual(capSessionList([]), { visible: [], hidden: 0 })
+  })
+})
+
+describe('foldSessionList', () => {
+  it('renders every row of an expanded list and still reports the hidden count', () => {
+    const rows = quiet(SESSION_LIST_LIMIT + 3)
+    const result = foldSessionList(rows, SESSION_LIST_LIMIT, true)
+    assert.deepEqual(result.visible, rows)
+    assert.equal(result.hidden, 3)
+    assert.equal(result.expander, true)
+  })
+
+  it('emits no expander for a list exactly at the limit', () => {
+    const rows = quiet(SESSION_LIST_LIMIT)
+    const result = foldSessionList(rows, SESSION_LIST_LIMIT, false)
+    assert.deepEqual(result.visible, rows)
+    assert.equal(result.hidden, 0)
+    assert.equal(result.expander, false)
+  })
+
+  it('emits no expander under an infinite limit', () => {
+    const rows = quiet(SESSION_LIST_LIMIT + 4)
+    const result = foldSessionList(rows, Number.POSITIVE_INFINITY, false)
+    assert.deepEqual(result.visible, rows)
+    assert.equal(result.hidden, 0)
+    assert.equal(result.expander, false)
   })
 })
 

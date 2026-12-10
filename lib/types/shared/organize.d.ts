@@ -172,6 +172,23 @@ export declare function isAlwaysVisibleSession(row: NativeSessionRow): boolean;
  * @returns The visible rows and the hidden count.
  */
 export declare function capSessionList(sessions: readonly NativeSessionRow[], limit?: number): CappedSessionList;
+/** A Session list after the fold decision: rows to render and expander state. */
+export interface FoldedSessionList extends CappedSessionList {
+    /** Whether the list needs the "Show N more" / "Show fewer" row. */
+    readonly expander: boolean;
+}
+/**
+ * Resolve a session list under the current fold state.
+ *
+ * Opening a list renders every row but keeps the hidden count, so the expander
+ * stays in place to fold it back. A list that hides nothing gets no expander,
+ * including one exactly at the limit and an infinite search limit.
+ * @param sessions - Rows in native order.
+ * @param limit - Quiet rows allowed while folded.
+ * @param expanded - Whether the operator opened this list.
+ * @returns Rows to render, the hidden count, and whether to render an expander.
+ */
+export declare function foldSessionList(sessions: readonly NativeSessionRow[], limit: number, expanded: boolean): FoldedSessionList;
 /** Roll one session list up. */
 export declare function rollUpSessions(sessions: readonly NativeSessionRow[]): ActivityRollup;
 /** Mark ids present anywhere in a forest, for collapse defaults and tests. */

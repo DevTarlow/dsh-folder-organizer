@@ -171,7 +171,12 @@ export interface MoreRowProps {
     /** Toggle this list open or closed. */
     readonly onToggle: () => void;
 }
-/** The row that opens or folds a long session list. */
+/**
+ * The row that opens or folds a long session list.
+ *
+ * The treeitem owns the toggle so `aria-expanded` and the accessible name
+ * describe one control; a nested button would duplicate the action.
+ */
 export declare function MoreRow({ rowKey, rowId, depth, count, expanded, ctx, onToggle }: MoreRowProps): JSX.Element;
 /** Props of a bucket header. */
 export interface BucketRowProps {

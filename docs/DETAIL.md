@@ -72,7 +72,7 @@ Keyboard: the list is one tab stop. Arrow keys move a cursor (`aria-activedescen
 active row's menu, `M` opens the Move picker. Menus and dialogs close on Escape
 and return focus; collapses, opened session lists, and view choices persist
 across reloads. The show-more row is a normal cursor stop: Enter toggles it, →
-opens the list, and ← folds it.
+opens the list (and moves on once it is open), and ← folds it.
 
 ## Limits worth knowing
 

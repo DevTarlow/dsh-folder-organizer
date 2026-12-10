@@ -23,7 +23,7 @@ import type { OrganizerNav } from '../nav.ts'
 import type { ViewStoreHandle } from '../stores.ts'
 import type { SessionRowState } from '../native/tree.ts'
 import { currentRowSessionId, deriveGroups } from '../native/tree.ts'
-import { capSessionList, project, SESSION_LIST_LIMIT, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
+import { foldSessionList, project, SESSION_LIST_LIMIT, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
 import type {
   FolderNode, NativeGroupFacts, NativeSessionRow, SessionFolderNode, SidebarNode, WorkspaceNode,
 } from '../../shared/organize.ts'
@@ -183,8 +183,8 @@ function pushSessionFolder(
 /**
  * Append one list of sessions, folding the quiet tail behind an expander.
  *
- * Protected rows (your place, a pin, something asking for you) never fold, so a
- * list only gets an expander when ordinary rows are hidden.
+ * The shared fold helper decides which rows render and whether an expander is
+ * needed; this only turns the result into render rows.
  */
 function pushSessionList(
   state: FlattenState,
@@ -195,12 +195,12 @@ function pushSessionList(
   depth: number,
 ): void {
   const expanded = state.expanded.has(containerId)
-  const capped = capSessionList(sessions, state.sessionLimit)
-  for (const session of expanded ? sessions : capped.visible) {
+  const folded = foldSessionList(sessions, state.sessionLimit, expanded)
+  for (const session of folded.visible) {
     out.push({ kind: 'session', key: `session:${workspace.id}:${session.id}`, depth, node: session, workspace })
   }
-  if (capped.hidden === 0) return
-  out.push({ kind: 'more', key: `more:${containerId}`, depth, containerId, count: capped.hidden, expanded })
+  if (!folded.expander) return
+  out.push({ kind: 'more', key: `more:${containerId}`, depth, containerId, count: folded.hidden, expanded })
 }
 
 /** Every collapsible id in a projected forest. */
@@ -764,6 +764,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
         event.preventDefault()
         if (row.kind === 'more') {
           if (!row.expanded) toggleExpanded(row.containerId)
+          else moveTo(activeIndex + 1)
         } else if (collapsed.has(row.key)) toggleCollapse(row.key)
         else moveTo(activeIndex + 1)
         return

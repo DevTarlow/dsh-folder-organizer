@@ -220,6 +220,36 @@ export function capSessionList(
   return { visible, hidden }
 }
 
+/** A Session list after the fold decision: rows to render and expander state. */
+export interface FoldedSessionList extends CappedSessionList {
+  /** Whether the list needs the "Show N more" / "Show fewer" row. */
+  readonly expander: boolean
+}
+
+/**
+ * Resolve a session list under the current fold state.
+ *
+ * Opening a list renders every row but keeps the hidden count, so the expander
+ * stays in place to fold it back. A list that hides nothing gets no expander,
+ * including one exactly at the limit and an infinite search limit.
+ * @param sessions - Rows in native order.
+ * @param limit - Quiet rows allowed while folded.
+ * @param expanded - Whether the operator opened this list.
+ * @returns Rows to render, the hidden count, and whether to render an expander.
+ */
+export function foldSessionList(
+  sessions: readonly NativeSessionRow[],
+  limit: number,
+  expanded: boolean,
+): FoldedSessionList {
+  const capped = capSessionList(sessions, limit)
+  return {
+    visible: expanded ? sessions : capped.visible,
+    hidden: capped.hidden,
+    expander: capped.hidden > 0,
+  }
+}
+
 /** Empty roll-up accumulator. */
 const ZERO: ActivityRollup = { running: 0, pending: 0, unread: 0, total: 0 }
 

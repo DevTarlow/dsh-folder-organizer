@@ -554,7 +554,12 @@ export interface MoreRowProps {
   readonly onToggle: () => void
 }
 
-/** The row that opens or folds a long session list. */
+/**
+ * The row that opens or folds a long session list.
+ *
+ * The treeitem owns the toggle so `aria-expanded` and the accessible name
+ * describe one control; a nested button would duplicate the action.
+ */
 export function MoreRow({ rowKey, rowId, depth, count, expanded, ctx, onToggle }: MoreRowProps): JSX.Element {
   const label = expanded ? ctx.t('row.showFewer') : ctx.t('row.showMore', { count })
   return (
@@ -566,22 +571,14 @@ export function MoreRow({ rowKey, rowId, depth, count, expanded, ctx, onToggle }
       data-row-id={rowId}
       data-active={ctx.activeId === rowId}
       aria-level={depth + 1}
+      aria-expanded={expanded}
       onClick={onToggle}
     >
       <span className="dfo-twisty-spacer" />
-      <button
-        type="button"
-        className="dfo-more-btn"
-        tabIndex={-1}
-        title={label}
-        onClick={(event) => {
-          event.stopPropagation()
-          onToggle()
-        }}
-      >
+      <span className="dfo-more-label">
         <Icon name={expanded ? 'chevron-down' : 'chevron-right'} size={13} />
         <span>{label}</span>
-      </button>
+      </span>
     </div>
   )
 }
