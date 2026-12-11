@@ -19,7 +19,7 @@ import type {
 import type { WorkspaceSnapshot } from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {} from '@deepseek-ai/dsh-client-ui-context-menu/client'
 import type { OrganizerApi } from '../api.ts'
-import type { OrganizerNav } from '../nav.ts'
+import type { AdoptedWorkspace, OrganizerNav } from '../nav.ts'
 import type { ViewStoreHandle } from '../stores.ts'
 import type { SessionRowState } from '../native/tree.ts'
 import { currentRowSessionId, deriveGroups } from '../native/tree.ts'
@@ -374,27 +374,34 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
    * Create a workspace and file it into one folder.
    *
    * The picker is the same Host flow as the header **+**; the assignment is
-   * explicit so an auto-file rule cannot take the new row somewhere else.
+   * explicit so an auto-file rule cannot take the new row somewhere else. The
+   * Host resolves a directory that is already a workspace instead of creating
+   * another row, so that case leaves the existing row alone and says so.
    */
   const addWorkspaceToFolder = useCallback(async (folderId: string): Promise<void> => {
-    let workspaceId: string | null
+    let adopted: AdoptedWorkspace | null
     try {
-      workspaceId = await nav.addWorkspace()
+      adopted = await nav.addWorkspace()
     } catch (error) {
       api.report(error)
       return
     }
-    if (workspaceId === null) return
-    const index = workspaceEndIndex(document.workspaceAssignments, folderId, workspaceId)
+    if (adopted === null) return
+    if (!adopted.created) {
+      // Filing it here would silently pull an existing row out of its folder.
+      api.notify(t('workspace.alreadyExists', { name: adopted.title }))
+      return
+    }
+    const index = workspaceEndIndex(document.workspaceAssignments, folderId, adopted.workspaceId)
     try {
-      await api.assignWorkspace(workspaceId, folderId, index)
+      await api.assignWorkspace(adopted.workspaceId, folderId, index)
     } catch {
       // The API facade reports its own failure; do not report it a second time.
       return
     }
     // Reveal the folder so the new row is visible when it was collapsed.
     actions.setCollapsed(folderId, false)
-  }, [actions, api, document.workspaceAssignments, nav])
+  }, [actions, api, document.workspaceAssignments, nav, t])
 
   const folderMenu = useCallback((node: FolderNode): MenuAction[] => [
     { id: 'add-workspace', label: t('action.addWorkspace'), icon: <Icon name="plus" size={13} />, run: () => { void addWorkspaceToFolder(node.id) } },

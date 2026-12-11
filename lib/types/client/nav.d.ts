@@ -9,6 +9,21 @@
  * @module dsh-folder-organizer/client/nav
  */
 import type { Context } from '@deepseek-ai/cordis';
+/**
+ * One directory adoption through the Add workspace flow.
+ *
+ * The Host create is idempotent by path: picking a directory that is already a
+ * workspace resolves that row instead of registering a second one. Callers
+ * need that distinction before filing the row into a folder.
+ */
+export interface AdoptedWorkspace {
+    /** Host Workspace id, as a plain string. */
+    readonly workspaceId: string;
+    /** User-visible title, used by notices about an existing workspace. */
+    readonly title: string;
+    /** False when the picked directory was already a registered workspace. */
+    readonly created: boolean;
+}
 /** The navigation surface the region calls. */
 export interface OrganizerNav {
     /** Select a session. */
@@ -19,10 +34,10 @@ export interface OrganizerNav {
     startSession(workspaceId?: string): void;
     /**
      * Pick a host directory and adopt it as a workspace.
-     * @returns The created or idempotently resolved workspace id, or null when
-     * the picker was cancelled.
+     * @returns The adopted workspace and whether this call created it, or null
+     * when the picker was cancelled.
      */
-    addWorkspace(): Promise<string | null>;
+    addWorkspace(): Promise<AdoptedWorkspace | null>;
     /** Open a workspace's directory in the Host desktop's file manager. */
     openInFileManager(path: string): Promise<void>;
     /** Rename a Host workspace through the controller. */
