@@ -20,7 +20,7 @@ import {
   workspaceEndIndex,
   workspaceInsertIndex,
 } from '../src/shared/organize.ts'
-import type { NativeGroupFacts, NativeSessionRow, WorkspaceNode } from '../src/shared/organize.ts'
+import type { CollapseView, NativeGroupFacts, NativeSessionRow, WorkspaceNode } from '../src/shared/organize.ts'
 import { emptyDocument } from '../src/shared/schema.ts'
 import type { Folder, OrganizerDocument, SessionFolder } from '../src/shared/schema.ts'
 
@@ -199,6 +199,13 @@ describe('collapseView and expandView', () => {
     const next = expandView({ collapsed: ['folder-a', 'sf1'], expanded: ['workspace:w1'] })
     assert.deepEqual(next.collapsed, [])
     assert.deepEqual(next.expanded, ['workspace:w1'])
+  })
+
+  it('expand all tolerates a view stored before the field existed', () => {
+    // Persistence replaces the whole state, so an older document rehydrates
+    // without `expanded` despite the type.
+    const legacy = { collapsed: ['folder-a'], expanded: undefined } as unknown as CollapseView
+    assert.deepEqual(expandView(legacy), { collapsed: [], expanded: [] })
   })
 
   it('round-trips the original view when collapse all is followed by expand all', () => {

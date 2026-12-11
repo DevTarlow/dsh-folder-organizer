@@ -303,7 +303,10 @@ export function collapseView(view: CollapseView, ids: readonly string[]): Collap
  * @returns The next sets, with `collapsed` empty and `expanded` preserved.
  */
 export function expandView(view: CollapseView): CollapseView {
-  return { collapsed: [], expanded: [...view.expanded] }
+  // Persistence replaces the whole view, so a document saved before `expanded`
+  // existed rehydrates with the field missing despite the type.
+  const expanded = Array.isArray(view.expanded) ? view.expanded : []
+  return { collapsed: [], expanded: [...expanded] }
 }
 
 /** Empty roll-up accumulator. */
