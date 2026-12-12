@@ -220,6 +220,12 @@ export const STYLES = `
   font-variant-numeric: tabular-nums;
   color: var(--dsw-alias-label-secondary);
 }
+.dfo-rule {
+  flex: 0 0 auto;
+  display: inline-flex;
+  align-items: center;
+  color: var(--dsw-alias-brand-primary);
+}
 .dfo-badge {
   flex: 0 0 auto;
   min-width: 16px;

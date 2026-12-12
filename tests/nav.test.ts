@@ -16,23 +16,15 @@ function contextWith(remote: unknown): Parameters<typeof createNav>[0] {
   return { get: (name: string) => (name === 'remote' ? remote : undefined) } as unknown as Parameters<typeof createNav>[0]
 }
 
-/** A client context with the workspace picker, list, and create seams. */
+/** A client context with the workspace picker and create seams. */
 function contextWithWorkspaces(options: {
   pickDirectory: () => Promise<string | null>
   create: (input: { path: string }) => Promise<{ workspaceId: string; title: string }>
-  known?: readonly string[]
 }): Parameters<typeof createNav>[0] {
   return {
     get: () => undefined,
     uiWorkspace: { pickDirectory: options.pickDirectory },
-    workspaces: {
-      create: options.create,
-      list: {
-        getSnapshot: () => ({
-          items: (options.known ?? []).map(workspaceId => ({ workspaceId })),
-        }),
-      },
-    },
+    workspaces: { create: options.create },
   } as unknown as Parameters<typeof createNav>[0]
 }
 
@@ -46,17 +38,8 @@ describe('addWorkspace', () => {
         return { workspaceId: 'w-new', title: 'New project' }
       },
     }))
-    assert.deepEqual(await nav.addWorkspace(), { workspaceId: 'w-new', title: 'New project', created: true })
+    assert.deepEqual(await nav.addWorkspace(), { workspaceId: 'w-new', title: 'New project' })
     assert.deepEqual(paths, ['/work/new'])
-  })
-
-  it('reports a directory that is already a workspace as not created', async () => {
-    const nav = createNav(contextWithWorkspaces({
-      pickDirectory: async () => '/work/old',
-      known: ['w-old'],
-      create: async () => ({ workspaceId: 'w-old', title: 'Old project' }),
-    }))
-    assert.deepEqual(await nav.addWorkspace(), { workspaceId: 'w-old', title: 'Old project', created: false })
   })
 
   it('returns null and creates nothing when the picker is cancelled', async () => {

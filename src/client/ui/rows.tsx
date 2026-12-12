@@ -146,6 +146,8 @@ interface FolderLikeRowProps {
   readonly color?: string
   readonly count: number
   readonly activity: { running: number; pending: number; unread: number; total: number }
+  /** Path rule that auto-files matching workspaces into this folder. */
+  readonly autoRule?: string
   readonly ctx: RowsContext
   readonly menu: MenuAction[]
   readonly styleTarget?: StyleTarget
@@ -213,6 +215,14 @@ export function FolderLikeRow(props: FolderLikeRowProps): JSX.Element {
       </button>
 
       <span className="dfo-name" title={props.name}>{props.name}</span>
+
+      {props.autoRule === undefined
+        ? null
+        : (
+          <span className="dfo-rule" role="img" aria-label={ctx.t('row.autoRule')} title={ctx.t('settings.autoRule')}>
+            <Icon name="bolt" size={11} />
+          </span>
+        )}
 
       {collapsed && props.count > 0
         ? <span className="dfo-badge" aria-label={ctx.t('badge.folders', { count: props.count })}>{props.count}</span>

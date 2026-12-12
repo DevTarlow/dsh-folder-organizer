@@ -123,6 +123,7 @@ export const zh = {
   'row.menu': '更多操作',
   'row.showMore': '再显示 {count} 个',
   'row.showFewer': '收起',
+  'row.autoRule': '已设置自动归档规则',
 }
 
 /** English dictionary, key-identical to the Chinese source of truth. */
@@ -237,6 +238,7 @@ export const en: Record<OrganizerKey, string> = {
   'row.menu': 'More actions',
   'row.showMore': 'Show {count} more',
   'row.showFewer': 'Show fewer',
+  'row.autoRule': 'Auto-file rule set',
 }
 
 /** Key domain of the `folder-organizer` namespace (Chinese is the source of truth). */

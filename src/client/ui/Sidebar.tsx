@@ -376,7 +376,8 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
    * The picker is the same Host flow as the header **+**; the assignment is
    * explicit so an auto-file rule cannot take the new row somewhere else. The
    * Host resolves a directory that is already a workspace instead of creating
-   * another row, so that case leaves the existing row alone and says so.
+   * another row. An unfiled workspace can still be filed here; one that already
+   * has an explicit folder stays there and the notice says so.
    */
   const addWorkspaceToFolder = useCallback(async (folderId: string): Promise<void> => {
     let adopted: AdoptedWorkspace | null
@@ -387,7 +388,8 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       return
     }
     if (adopted === null) return
-    if (!adopted.created) {
+    const existingFolderId = document.workspaceAssignments[adopted.workspaceId]?.folderId
+    if (existingFolderId !== undefined && existingFolderId !== null) {
       // Filing it here would silently pull an existing row out of its folder.
       api.notify(t('workspace.alreadyExists', { name: adopted.title }))
       return
@@ -1188,6 +1190,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
             depth={row.depth}
             {...(row.node.icon === undefined ? {} : { icon: row.node.icon })}
             {...(row.node.color === undefined ? {} : { color: row.node.color })}
+            {...(row.node.autoRule === undefined ? {} : { autoRule: row.node.autoRule })}
             count={row.node.count}
             activity={row.node.activity}
             ctx={rowsContext}

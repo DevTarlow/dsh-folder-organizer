@@ -44,15 +44,14 @@ interface RemoteFace {
  *
  * The Host create is idempotent by path: picking a directory that is already a
  * workspace resolves that row instead of registering a second one. Callers
- * need that distinction before filing the row into a folder.
+ * decide whether to file the resolved row by looking at the organizer document,
+ * because the controller drops the Host's `created` flag.
  */
 export interface AdoptedWorkspace {
   /** Host Workspace id, as a plain string. */
   readonly workspaceId: string
   /** User-visible title, used by notices about an existing workspace. */
   readonly title: string
-  /** False when the picked directory was already a registered workspace. */
-  readonly created: boolean
 }
 
 /** The navigation surface the region calls. */
@@ -65,8 +64,7 @@ export interface OrganizerNav {
   startSession(workspaceId?: string): void
   /**
    * Pick a host directory and adopt it as a workspace.
-   * @returns The adopted workspace and whether this call created it, or null
-   * when the picker was cancelled.
+   * @returns The resolved workspace, or null when the picker was cancelled.
    */
   addWorkspace(): Promise<AdoptedWorkspace | null>
   /** Open a workspace's directory in the Host desktop's file manager. */
@@ -107,14 +105,8 @@ export function createNav(ctx: Context): OrganizerNav {
     addWorkspace: async () => {
       const path = await ctx.uiWorkspace.pickDirectory()
       if (path === null) return null
-      // The controller resolves an existing row by path and drops the Host's
-      // `created` flag, so compare the resolved id against the current list.
-      const known = new Set(
-        ctx.workspaces.list.getSnapshot().items.map(item => String(item.workspaceId)),
-      )
       const workspace = await ctx.workspaces.create({ path })
-      const workspaceId = String(workspace.workspaceId)
-      return { workspaceId, title: workspace.title, created: !known.has(workspaceId) }
+      return { workspaceId: String(workspace.workspaceId), title: workspace.title }
     },
     openInFileManager: async (path) => {
       // Resolving `session` on the `remote` service is a guarded namespace

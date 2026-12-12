@@ -120,6 +120,7 @@ export declare const zh: {
     'row.menu': string;
     'row.showMore': string;
     'row.showFewer': string;
+    'row.autoRule': string;
 };
 /** English dictionary, key-identical to the Chinese source of truth. */
 export declare const en: Record<OrganizerKey, string>;

@@ -14,15 +14,14 @@ import type { Context } from '@deepseek-ai/cordis';
  *
  * The Host create is idempotent by path: picking a directory that is already a
  * workspace resolves that row instead of registering a second one. Callers
- * need that distinction before filing the row into a folder.
+ * decide whether to file the resolved row by looking at the organizer document,
+ * because the controller drops the Host's `created` flag.
  */
 export interface AdoptedWorkspace {
     /** Host Workspace id, as a plain string. */
     readonly workspaceId: string;
     /** User-visible title, used by notices about an existing workspace. */
     readonly title: string;
-    /** False when the picked directory was already a registered workspace. */
-    readonly created: boolean;
 }
 /** The navigation surface the region calls. */
 export interface OrganizerNav {
@@ -34,8 +33,7 @@ export interface OrganizerNav {
     startSession(workspaceId?: string): void;
     /**
      * Pick a host directory and adopt it as a workspace.
-     * @returns The adopted workspace and whether this call created it, or null
-     * when the picker was cancelled.
+     * @returns The resolved workspace, or null when the picker was cancelled.
      */
     addWorkspace(): Promise<AdoptedWorkspace | null>;
     /** Open a workspace's directory in the Host desktop's file manager. */

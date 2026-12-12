@@ -116,6 +116,8 @@ interface FolderLikeRowProps {
         unread: number;
         total: number;
     };
+    /** Path rule that auto-files matching workspaces into this folder. */
+    readonly autoRule?: string;
     readonly ctx: RowsContext;
     readonly menu: MenuAction[];
     readonly styleTarget?: StyleTarget;
