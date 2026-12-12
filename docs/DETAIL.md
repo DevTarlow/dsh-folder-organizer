@@ -45,8 +45,9 @@ familiar flat Workspace list with no organizer chrome.
   the chosen directory, so the region never needs the sidebar directory-flow hole.
   A folder's `…` menu offers **Add workspace** too, filing the result into that
   folder. Picking a directory that is already a workspace files that row when it
-  is still unfiled; one that already has an explicit folder stays there and a
-  notice says so.
+  is still unfiled; one that already has an explicit folder elsewhere asks
+  whether to move it here. Picking a row already in this folder keeps it there
+  and says so.
 - **Auto-file rules.** A folder may carry a path prefix or glob (`~/work/*`,
   `/srv/**`). Workspaces with **no manual assignment** are claimed on read, so
   changing a rule re-files retroactively and never overrides a manual choice. A
@@ -70,7 +71,7 @@ Everything is in the sidebar region that normally lists Workspaces and Sessions:
 | Collapse everything | Header **View options** → **Collapse all** folds folders and opened session lists; **Expand all** reopens folders only |
 | See every session | **Show N more** under a workspace or session folder, then **Show fewer** to fold it back |
 | Auto-file rule | A folder's `…` menu → *Auto-file rule…* |
-| Add a workspace | Header **+**, or a folder's `…` menu → *Add workspace* (a new or unfiled workspace is filed into that folder; one already filed elsewhere stays put) |
+| Add a workspace | Header **+**, or a folder's `…` menu → *Add workspace* (a new or unfiled workspace is filed into that folder; one already filed elsewhere asks before moving) |
 | Back up / restore | Header gear → *Folder layout*; importing asks before replacing the current layout |
 
 Keyboard: the list is one tab stop. Arrow keys move a cursor (`aria-activedescendant`),

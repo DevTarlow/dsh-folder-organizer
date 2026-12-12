@@ -92,6 +92,13 @@ type Dialog =
   | { readonly kind: 'settings'; readonly folderId: string; readonly name: string; readonly rule: string }
   | { readonly kind: 'renameWorkspace'; readonly id: string; readonly title: string }
   | { readonly kind: 'deleteWorkspace'; readonly id: string; readonly title: string }
+  | {
+    readonly kind: 'moveWorkspaceHere'
+    readonly workspaceId: string
+    readonly title: string
+    readonly sourceFolderId: string
+    readonly targetFolderId: string
+  }
   | { readonly kind: 'style'; readonly target: StyleTarget; readonly rowKey: string }
   | { readonly kind: 'backup' }
 
@@ -371,13 +378,31 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
   }, [api, document, ui.state?.derived])
 
   /**
+   * File one workspace at the end of a folder's placed rows.
+   *
+   * The API facade reports its own failure, so a rejected assignment is
+   * swallowed here; the folder is revealed only after a successful write.
+   */
+  const fileWorkspace = useCallback(async (workspaceId: string, folderId: string): Promise<void> => {
+    const index = workspaceEndIndex(document.workspaceAssignments, folderId, workspaceId)
+    try {
+      await api.assignWorkspace(workspaceId, folderId, index)
+    } catch {
+      return
+    }
+    // Reveal the folder so the filed row is visible when it was collapsed.
+    actions.setCollapsed(folderId, false)
+  }, [actions, api, document.workspaceAssignments])
+
+  /**
    * Create a workspace and file it into one folder.
    *
    * The picker is the same Host flow as the header **+**; the assignment is
    * explicit so an auto-file rule cannot take the new row somewhere else. The
    * Host resolves a directory that is already a workspace instead of creating
-   * another row. An unfiled workspace can still be filed here; one that already
-   * has an explicit folder stays there and the notice says so.
+   * another row. An unfiled workspace can still be filed here. One that already
+   * has an explicit folder elsewhere asks whether to move it; one already in
+   * this folder keeps the notice.
    */
   const addWorkspaceToFolder = useCallback(async (folderId: string): Promise<void> => {
     let adopted: AdoptedWorkspace | null
@@ -390,20 +415,23 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
     if (adopted === null) return
     const existingFolderId = document.workspaceAssignments[adopted.workspaceId]?.folderId
     if (existingFolderId !== undefined && existingFolderId !== null) {
-      // Filing it here would silently pull an existing row out of its folder.
-      api.notify(t('workspace.alreadyExists', { name: adopted.title }))
+      if (existingFolderId === folderId) {
+        api.notify(t('workspace.alreadyExists', { name: adopted.title }))
+        return
+      }
+      // Moving an existing row is the operator's call, not a side effect of
+      // picking a directory that happened to back it.
+      setDialog({
+        kind: 'moveWorkspaceHere',
+        workspaceId: adopted.workspaceId,
+        title: adopted.title,
+        sourceFolderId: existingFolderId,
+        targetFolderId: folderId,
+      })
       return
     }
-    const index = workspaceEndIndex(document.workspaceAssignments, folderId, adopted.workspaceId)
-    try {
-      await api.assignWorkspace(adopted.workspaceId, folderId, index)
-    } catch {
-      // The API facade reports its own failure; do not report it a second time.
-      return
-    }
-    // Reveal the folder so the new row is visible when it was collapsed.
-    actions.setCollapsed(folderId, false)
-  }, [actions, api, document.workspaceAssignments, nav, t])
+    await fileWorkspace(adopted.workspaceId, folderId)
+  }, [api, document.workspaceAssignments, fileWorkspace, nav, t])
 
   const folderMenu = useCallback((node: FolderNode): MenuAction[] => [
     { id: 'add-workspace', label: t('action.addWorkspace'), icon: <Icon name="plus" size={13} />, run: () => { void addWorkspaceToFolder(node.id) } },
@@ -1414,6 +1442,22 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
             }}
           />
         )
+      case 'moveWorkspaceHere': {
+        const sourceName = document.workspaceFolders.find(folder => folder.id === dialog.sourceFolderId)?.name
+        return (
+          <ConfirmDialog
+            title={t('workspace.moveHereTitle')}
+            body={t('workspace.moveHereBody', { name: dialog.title, folder: sourceName ?? t('unfiled') })}
+            confirmLabel={t('workspace.moveHere')}
+            cancelLabel={t('dialog.cancel')}
+            onCancel={() => setDialog(null)}
+            onConfirm={() => {
+              setDialog(null)
+              void fileWorkspace(dialog.workspaceId, dialog.targetFolderId)
+            }}
+          />
+        )
+      }
       case 'move':
         return (
           <MoveDialog

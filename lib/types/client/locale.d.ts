@@ -96,6 +96,9 @@ export declare const zh: {
     'workspace.deleteTitle': string;
     'workspace.deleteBody': string;
     'workspace.alreadyExists': string;
+    'workspace.moveHereTitle': string;
+    'workspace.moveHereBody': string;
+    'workspace.moveHere': string;
     'state.loading': string;
     'state.unavailable': string;
     'state.error': string;
