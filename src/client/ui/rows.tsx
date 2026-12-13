@@ -219,7 +219,7 @@ export function FolderLikeRow(props: FolderLikeRowProps): JSX.Element {
       {props.autoRule === undefined
         ? null
         : (
-          <span className="dfo-rule" role="img" aria-label={ctx.t('row.autoRule')} title={ctx.t('settings.autoRule')}>
+          <span className="dfo-rule" role="img" aria-label={ctx.t('row.autoRule')} title={props.autoRule}>
             <Icon name="bolt" size={11} />
           </span>
         )}

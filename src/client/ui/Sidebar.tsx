@@ -1444,10 +1444,11 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
         )
       case 'moveWorkspaceHere': {
         const sourceName = document.workspaceFolders.find(folder => folder.id === dialog.sourceFolderId)?.name
+        const targetName = document.workspaceFolders.find(folder => folder.id === dialog.targetFolderId)?.name
         return (
           <ConfirmDialog
             title={t('workspace.moveHereTitle')}
-            body={t('workspace.moveHereBody', { name: dialog.title, folder: sourceName ?? t('unfiled') })}
+            body={t('workspace.moveHereBody', { name: dialog.title, folder: sourceName ?? t('unfiled'), target: targetName ?? t('unfiled') })}
             confirmLabel={t('workspace.moveHere')}
             cancelLabel={t('dialog.cancel')}
             onCancel={() => setDialog(null)}
