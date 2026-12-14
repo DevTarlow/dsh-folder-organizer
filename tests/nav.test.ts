@@ -68,8 +68,8 @@ describe('openInFileManager', () => {
   it('asks the Host to open the directory itself', async () => {
     const requests: OpenRequest[] = []
     const nav = createNav(contextWith({
-      session: {
-        openWorkspacePath: async (request: OpenRequest) => {
+      desktopFiles: {
+        open: async (request: OpenRequest) => {
           requests.push(request)
           return { ok: true, value: { opened: true } }
         },
@@ -81,8 +81,8 @@ describe('openInFileManager', () => {
 
   it('rejects with the Host failure so the region can report it', async () => {
     const nav = createNav(contextWith({
-      session: {
-        openWorkspacePath: async () => ({
+      desktopFiles: {
+        open: async () => ({
           ok: false,
           error: { code: 'gateway/bad-request', message: 'Path has no verified Host path' },
         }),
@@ -93,6 +93,7 @@ describe('openInFileManager', () => {
 
   it('rejects when the Remote namespace or its opener is absent', async () => {
     await assert.rejects(() => createNav(contextWith(undefined)).openInFileManager('/work/project'), /cannot open local paths/)
-    await assert.rejects(() => createNav(contextWith({ session: {} })).openInFileManager('/work/project'), /cannot open local paths/)
+    await assert.rejects(() => createNav(contextWith({})).openInFileManager('/work/project'), /cannot open local paths/)
+    await assert.rejects(() => createNav(contextWith({ desktopFiles: {} })).openInFileManager('/work/project'), /cannot open local paths/)
   })
 })

@@ -148,6 +148,7 @@ export function createOrganizerApi(options: OrganizerApiOptions): OrganizerApi {
         persisted: current?.persisted ?? true,
         revision: document.revision,
         derived: current?.derived ?? {},
+        home: current?.home ?? '',
       },
     })
   }

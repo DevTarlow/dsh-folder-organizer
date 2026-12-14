@@ -67,6 +67,8 @@ export declare const zh: {
     'settings.title': string;
     'settings.autoRule': string;
     'settings.autoRuleHint': string;
+    'settings.ruleMatches': string;
+    'settings.ruleNoMatches': string;
     'settings.save': string;
     'settings.clear': string;
     'settings.export': string;

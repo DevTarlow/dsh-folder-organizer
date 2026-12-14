@@ -122,6 +122,8 @@ export interface OrganizerState {
   readonly revision: number
   /** Host-evaluated auto-filing: workspace id to the folder that claims it. */
   readonly derived: Readonly<Record<string, string | null>>
+  /** Host home directory used to expand a leading `~` in auto-file rules. */
+  readonly home: string
 }
 
 /** A mutation result: the authoritative post-write document. */

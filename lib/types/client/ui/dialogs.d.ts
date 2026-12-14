@@ -6,6 +6,7 @@
  */
 import type { JSX } from 'react';
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client';
+import type { RulePreviewWorkspace } from '../../shared/organize.ts';
 /** One selectable folder in the Move picker. */
 export interface MoveOption {
     readonly id: string;
@@ -98,6 +99,8 @@ export interface FolderSettingsDialogProps {
     readonly t: TranslateNS<'folder-organizer'>;
     readonly folderName: string;
     readonly rule: string;
+    readonly workspaces: readonly RulePreviewWorkspace[];
+    readonly home?: string;
     readonly persisted: boolean;
     readonly busy: boolean;
     readonly onCancel: () => void;

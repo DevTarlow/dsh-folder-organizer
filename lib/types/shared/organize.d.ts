@@ -139,6 +139,20 @@ export interface ProjectResult {
 export declare const UNGROUPED_NODE_ID = "\0ungrouped";
 /** The unfiled bucket's stable row id. */
 export declare const UNFILED_NODE_ID = "\0unfiled";
+/** One current workspace a folder's auto-file rule preview can list. */
+export interface RulePreviewWorkspace {
+    readonly id: string;
+    readonly name: string;
+    readonly path: string;
+}
+/**
+ * Current workspaces whose path a typed auto-file rule matches.
+ * @param workspaces - Current workspaces with their Host paths.
+ * @param rule - Rule text being previewed.
+ * @param home - Home directory expanded from a leading `~`.
+ * @returns Matching workspaces in input order; empty for an empty rule.
+ */
+export declare function workspacesMatchingRule(workspaces: readonly RulePreviewWorkspace[], rule: string, home?: string): RulePreviewWorkspace[];
 /** The quiet-row caps the view menu offers, smallest to largest. */
 export declare const SESSION_LIST_LIMITS: readonly [3, 5, 8, 10];
 /** One quiet-row cap the view menu can select. */

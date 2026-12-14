@@ -17,6 +17,7 @@ import {
   rollUpSessions,
   UNFILED_NODE_ID,
   UNGROUPED_NODE_ID,
+  workspacesMatchingRule,
   workspaceEndIndex,
   workspaceInsertIndex,
 } from '../src/shared/organize.ts'
@@ -353,6 +354,28 @@ describe('workspace folders', () => {
     }
     const unfiled = result.nodes.find(node => node.kind === 'unfiled')
     if (unfiled?.kind === 'unfiled') assert.equal((unfiled.children[0] as WorkspaceNode).manual, true)
+  })
+})
+
+describe('workspacesMatchingRule', () => {
+  const home = '/home/tarlow'
+  const workspaces = [
+    { id: 'w1', name: 'App', path: '/home/tarlow/work/app' },
+    { id: 'w2', name: 'Site', path: '/home/tarlow/work/site' },
+    { id: 'w3', name: 'Other', path: '/srv/other' },
+  ]
+
+  it('shows the distinct matches for two different rules', () => {
+    const appRule = workspacesMatchingRule(workspaces, '~/work/app/*', home)
+    const srvRule = workspacesMatchingRule(workspaces, '/srv/**', home)
+    assert.deepEqual(appRule.map(workspace => workspace.id), ['w1'])
+    assert.deepEqual(srvRule.map(workspace => workspace.id), ['w3'])
+    assert.equal(appRule.length, 1)
+    assert.equal(srvRule.length, 1)
+  })
+
+  it('matches nothing for an empty rule', () => {
+    assert.deepEqual(workspacesMatchingRule(workspaces, '   ', home), [])
   })
 })
 

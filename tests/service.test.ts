@@ -3,6 +3,7 @@
  * import pruning and teardown, exercised over an in-memory store.
  */
 import assert from 'node:assert/strict'
+import { homedir } from 'node:os'
 import { describe, it } from 'node:test'
 import { FolderOrganizerService } from '../src/host/service.ts'
 import type { HostWorkspace } from '../src/host/service.ts'
@@ -40,6 +41,7 @@ describe('getState', () => {
     assert.equal(state.persisted, false)
     assert.equal(state.revision, 0)
     assert.deepEqual(state.derived, {})
+    assert.equal(state.home, homedir())
   })
 
   it('derives auto-filed locations for unassigned workspaces only', async () => {

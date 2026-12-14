@@ -25,7 +25,7 @@ import type { SessionRowState } from '../native/tree.ts'
 import { currentRowSessionId, deriveGroups } from '../native/tree.ts'
 import { foldSessionList, project, resolveSessionListLimit, SESSION_LIST_LIMITS, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
 import type {
-  FolderNode, NativeGroupFacts, NativeSessionRow, SessionFolderNode, SidebarNode, WorkspaceNode,
+  FolderNode, NativeGroupFacts, NativeSessionRow, RulePreviewWorkspace, SessionFolderNode, SidebarNode, WorkspaceNode,
 } from '../../shared/organize.ts'
 import { emptyDocument } from '../../shared/schema.ts'
 import type { OrganizerDocument } from '../../shared/schema.ts'
@@ -283,6 +283,12 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
   const groups = useMemo<NativeGroupFacts[]>(
     () => deriveGroups(list, workspaceSnapshot.items, rowState, statuses, view.orderBy),
     [list, workspaceSnapshot.items, rowState, statuses, view.orderBy],
+  )
+  const ruleWorkspaces = useMemo<RulePreviewWorkspace[]>(
+    () => groups.flatMap(group => group.workspaceId === undefined || group.path === undefined
+      ? []
+      : [{ id: group.workspaceId, name: group.label, path: group.path }]),
+    [groups],
   )
 
   // Flat mode is the zero-folder layout applied to the current document.
@@ -1475,6 +1481,8 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
             t={t}
             folderName={dialog.name}
             rule={dialog.rule}
+            workspaces={ruleWorkspaces}
+            home={ui.state?.home}
             persisted={persisted}
             busy={settingsBusy}
             onCancel={() => setDialog(null)}

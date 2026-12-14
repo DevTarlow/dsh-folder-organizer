@@ -51,7 +51,9 @@ familiar flat Workspace list with no organizer chrome.
 - **Auto-file rules.** A folder may carry a path prefix or glob (`~/work/*`,
   `/srv/**`). Workspaces with **no manual assignment** are claimed on read, so
   changing a rule re-files retroactively and never overrides a manual choice. A
-  small bolt on the folder row marks a folder that has a rule.
+  small bolt on the folder row marks a folder that has a rule. Folder settings
+  lists the current workspaces the typed rule matches, with a count, updating as
+  you type; nothing is written until **Save rule** or **Clear rule**.
 - **Backup.** Export the whole layout as JSON and import it back. Imports refuse
   an unknown document version, and rows naming a Workspace this Host no longer
   knows are pruned.

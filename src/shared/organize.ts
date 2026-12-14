@@ -154,6 +154,33 @@ export const UNGROUPED_NODE_ID = '\u0000ungrouped'
 /** The unfiled bucket's stable row id. */
 export const UNFILED_NODE_ID = '\u0000unfiled'
 
+/** One current workspace a folder's auto-file rule preview can list. */
+export interface RulePreviewWorkspace {
+  readonly id: string
+  readonly name: string
+  readonly path: string
+}
+
+/** Synthetic folder id used to ask the shared matcher whether one rule claims a path. */
+const RULE_PREVIEW_FOLDER_ID = 'rule-preview'
+
+/**
+ * Current workspaces whose path a typed auto-file rule matches.
+ * @param workspaces - Current workspaces with their Host paths.
+ * @param rule - Rule text being previewed.
+ * @param home - Home directory expanded from a leading `~`.
+ * @returns Matching workspaces in input order; empty for an empty rule.
+ */
+export function workspacesMatchingRule(
+  workspaces: readonly RulePreviewWorkspace[],
+  rule: string,
+  home?: string,
+): RulePreviewWorkspace[] {
+  if (rule.trim() === '') return []
+  const folders = [{ id: RULE_PREVIEW_FOLDER_ID, order: 0, autoRule: rule }]
+  return workspaces.filter(workspace => matchAutoRule(workspace.path, folders, home) === RULE_PREVIEW_FOLDER_ID)
+}
+
 /** The quiet-row caps the view menu offers, smallest to largest. */
 export const SESSION_LIST_LIMITS = [3, 5, 8, 10] as const
 

@@ -8,6 +8,8 @@
 import { useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
+import { workspacesMatchingRule } from '../../shared/organize.ts'
+import type { RulePreviewWorkspace } from '../../shared/organize.ts'
 import { Icon } from '../icons.tsx'
 import { Button, Modal, TextField } from './primitives.tsx'
 
@@ -255,6 +257,8 @@ export interface FolderSettingsDialogProps {
   readonly t: TranslateNS<'folder-organizer'>
   readonly folderName: string
   readonly rule: string
+  readonly workspaces: readonly RulePreviewWorkspace[]
+  readonly home?: string
   readonly persisted: boolean
   readonly busy: boolean
   readonly onCancel: () => void
@@ -269,6 +273,10 @@ export interface FolderSettingsDialogProps {
 export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Element {
   const { t } = props
   const [rule, setRule] = useState(props.rule)
+  const matches = useMemo(
+    () => workspacesMatchingRule(props.workspaces, rule, props.home),
+    [props.workspaces, props.home, rule],
+  )
 
   return (
     <Modal
@@ -285,6 +293,19 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
         hint={t('settings.autoRuleHint')}
         maxLength={200}
       />
+      <div className="dfo-popover-title">{t('settings.ruleMatches')} · {matches.length}</div>
+      {matches.length === 0
+        ? <p className="dfo-quiet">{t('settings.ruleNoMatches')}</p>
+        : (
+          <div className="dfo-counts">
+            {matches.map(workspace => (
+              <div key={workspace.id} className="dfo-count-row">
+                <span className="dfo-name">{workspace.name}</span>
+                <span title={workspace.path}>{workspace.path}</span>
+              </div>
+            ))}
+          </div>
+        )}
       <div className="dfo-actions" style={{ justifyContent: 'flex-start' }}>
         <Button
           variant="primary"

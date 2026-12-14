@@ -151,6 +151,7 @@ export class FolderOrganizerService {
       persisted: this.store.persisted,
       revision: document.revision,
       derived: this.derivedLocations(document),
+      home: homedir(),
     }
   }
 

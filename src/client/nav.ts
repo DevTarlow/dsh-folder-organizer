@@ -30,9 +30,9 @@ interface SearchFace {
  * browser half, exactly as {@link SearchFace} does for search.
  */
 interface RemoteFace {
-  readonly session?: {
+  readonly desktopFiles?: {
     /** Open one Host path; a directory opens in the desktop's file manager. */
-    openWorkspacePath?(request: { readonly path: string }): Promise<
+    open?(request: { readonly path: string }): Promise<
       | { readonly ok: true; readonly value: unknown }
       | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
     >
@@ -109,15 +109,15 @@ export function createNav(ctx: Context): OrganizerNav {
       return { workspaceId: String(workspace.workspaceId), title: workspace.title }
     },
     openInFileManager: async (path) => {
-      // Resolving `session` on the `remote` service is a guarded namespace
-      // access, not a plain property read: the browser half injects
-      // `remote.session` in src/client/index.ts, which that access requires.
+      // Resolving `desktopFiles` on the `remote` service is a guarded
+      // namespace access, not a plain property read: the browser half injects
+      // `remote.desktopFiles` in src/client/index.ts, which that access requires.
       const remote = ctx.get('remote') as unknown as RemoteFace | undefined
-      const session = remote?.session
-      if (session?.openWorkspacePath === undefined) {
+      const desktopFiles = remote?.desktopFiles
+      if (desktopFiles?.open === undefined) {
         throw new Error('The Harness cannot open local paths in this profile.')
       }
-      const result = await session.openWorkspacePath({ path })
+      const result = await desktopFiles.open({ path })
       if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`)
     },
     renameWorkspace: (workspaceId, title) => ctx.workspaces.rename(workspaceId as never, title).then(() => undefined),
