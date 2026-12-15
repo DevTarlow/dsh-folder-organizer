@@ -15,6 +15,7 @@ import {
   SESSION_LIST_LIMIT,
   project,
   rollUpSessions,
+  suggestAutoRule,
   UNFILED_NODE_ID,
   UNGROUPED_NODE_ID,
   workspacesMatchingRule,
@@ -366,8 +367,8 @@ describe('workspacesMatchingRule', () => {
   ]
 
   it('shows the distinct matches for two different rules', () => {
-    const appRule = workspacesMatchingRule(workspaces, '~/work/app/*', home)
-    const srvRule = workspacesMatchingRule(workspaces, '/srv/**', home)
+    const appRule = workspacesMatchingRule(workspaces, '~/work/app/*', { home })
+    const srvRule = workspacesMatchingRule(workspaces, '/srv/**', { home })
     assert.deepEqual(appRule.map(workspace => workspace.id), ['w1'])
     assert.deepEqual(srvRule.map(workspace => workspace.id), ['w3'])
     assert.equal(appRule.length, 1)
@@ -375,7 +376,79 @@ describe('workspacesMatchingRule', () => {
   })
 
   it('matches nothing for an empty rule', () => {
-    assert.deepEqual(workspacesMatchingRule(workspaces, '   ', home), [])
+    assert.deepEqual(workspacesMatchingRule(workspaces, '   ', { home }), [])
+  })
+
+  it('never presents a manually assigned workspace as will be filed', () => {
+    const preview = workspacesMatchingRule(workspaces, '~/work/*', {
+      home,
+      folderId: 'f1',
+      folders: [{ id: 'f1', order: 0 }],
+      manualWorkspaceIds: ['w1'],
+    })
+    assert.deepEqual(preview.map(workspace => workspace.id), ['w2'])
+  })
+
+  it('keeps an earlier folder rule in place for a shared path', () => {
+    const preview = workspacesMatchingRule(workspaces, '~/work/*', {
+      home,
+      folderId: 'later',
+      folders: [
+        { id: 'earlier', order: 0, autoRule: '~/work/*' },
+        { id: 'later', order: 1, autoRule: '~/work/*' },
+      ],
+      manualWorkspaceIds: [],
+    })
+    assert.deepEqual(preview, [])
+  })
+
+  it('excludes paths claimed by a more specific folder rule', () => {
+    const preview = workspacesMatchingRule(workspaces, '~/work/*', {
+      home,
+      folderId: 'later',
+      folders: [
+        { id: 'specific', order: 5, autoRule: '~/work/app/*' },
+        { id: 'later', order: 1, autoRule: '~/work/*' },
+      ],
+      manualWorkspaceIds: [],
+    })
+    assert.deepEqual(preview.map(workspace => workspace.id), ['w2'])
+  })
+})
+
+describe('suggestAutoRule', () => {
+  const home = '/home/tarlow'
+
+  it('suggests ~/work/* for two unfiled workspaces under ~/work/', () => {
+    const workspaces = [
+      { id: 'w1', name: 'App', path: '/home/tarlow/work/app' },
+      { id: 'w2', name: 'Site', path: '/home/tarlow/work/site' },
+    ]
+    const suggestion = suggestAutoRule(workspaces, home)
+    assert.deepEqual(suggestion, { rule: '~/work/*', name: 'work', count: 2 })
+    const preview = workspacesMatchingRule(workspaces, suggestion?.rule ?? '', {
+      home,
+      folderId: 'f1',
+      folders: [{ id: 'f1', order: 0 }],
+      manualWorkspaceIds: [],
+    })
+    assert.equal(preview.length, 2)
+  })
+
+  it('does not suggest a rule for one workspace or for the home directory alone', () => {
+    assert.equal(suggestAutoRule([{ id: 'w1', name: 'App', path: '/home/tarlow/work/app' }], home), undefined)
+    assert.equal(suggestAutoRule([
+      { id: 'w1', name: 'App', path: '/home/tarlow/work/app' },
+      { id: 'w2', name: 'Site', path: '/home/tarlow/projects/site' },
+    ], home), undefined)
+  })
+
+  it('formats an absolute rule outside the home directory', () => {
+    const suggestion = suggestAutoRule([
+      { id: 'w1', name: 'App', path: '/srv/work/app' },
+      { id: 'w2', name: 'Site', path: '/srv/work/site' },
+    ], home)
+    assert.deepEqual(suggestion, { rule: '/srv/work/*', name: 'work', count: 2 })
   })
 })
 

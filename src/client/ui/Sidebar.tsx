@@ -23,9 +23,9 @@ import type { AdoptedWorkspace, OrganizerNav } from '../nav.ts'
 import type { ViewStoreHandle } from '../stores.ts'
 import type { SessionRowState } from '../native/tree.ts'
 import { currentRowSessionId, deriveGroups } from '../native/tree.ts'
-import { foldSessionList, project, resolveSessionListLimit, SESSION_LIST_LIMITS, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
+import { foldSessionList, project, resolveSessionListLimit, SESSION_LIST_LIMITS, suggestAutoRule, UNFILED_NODE_ID, UNGROUPED_NODE_ID, workspaceEndIndex, workspaceInsertIndex } from '../../shared/organize.ts'
 import type {
-  FolderNode, NativeGroupFacts, NativeSessionRow, RulePreviewWorkspace, SessionFolderNode, SidebarNode, WorkspaceNode,
+  AutoRuleSuggestion, FolderNode, NativeGroupFacts, NativeSessionRow, RulePreviewFolder, RulePreviewWorkspace, SessionFolderNode, SidebarNode, WorkspaceNode,
 } from '../../shared/organize.ts'
 import { emptyDocument } from '../../shared/schema.ts'
 import type { OrganizerDocument } from '../../shared/schema.ts'
@@ -34,7 +34,7 @@ import { STYLES } from '../theme.ts'
 import { BackupDialog, BulkArchiveDialog, ConfirmDialog, FolderSettingsDialog, MoveDialog, NameDialog } from './dialogs.tsx'
 import type { BulkItem, MoveOption } from './dialogs.tsx'
 import { MenuItem, Popover } from './primitives.tsx'
-import { BucketRow, FolderLikeRow, MoreRow, SessionRow, StylePopover, WorkspaceRow } from './rows.tsx'
+import { BucketRow, FolderLikeRow, MoreRow, SessionRow, StylePopover, SuggestionRow, WorkspaceRow } from './rows.tsx'
 import type { DragPayload, DropTarget, DropZone, MenuAction, RowsContext, RowDragProps, StyleTarget } from './rows.tsx'
 
 /** The organizer's props: framework shares plus the inject face. */
@@ -53,6 +53,7 @@ type RenderRow =
   | { readonly kind: 'bucket'; readonly key: string; readonly depth: number; readonly id: string; readonly label: string; readonly count: number }
   | { readonly kind: 'session'; readonly key: string; readonly depth: number; readonly node: NativeSessionRow; readonly workspace: WorkspaceNode }
   | { readonly kind: 'more'; readonly key: string; readonly depth: number; readonly containerId: string; readonly count: number; readonly expanded: boolean }
+  | { readonly kind: 'suggestion'; readonly key: string; readonly depth: number; readonly suggestion: AutoRuleSuggestion }
 
 /** Collapse and list-fold state the flatten pass reads. */
 interface FlattenState {
@@ -62,6 +63,8 @@ interface FlattenState {
   readonly expanded: ReadonlySet<string>
   /** Quiet rows each list shows before folding; infinite while filtering. */
   readonly sessionLimit: number
+  /** Suggested auto-file rule shown under the Unfiled bucket, when one exists. */
+  readonly suggestion?: AutoRuleSuggestion
 }
 
 /** What a Move dialog moves. */
@@ -89,7 +92,7 @@ type Dialog =
   | { readonly kind: 'deleteSessionFolder'; readonly workspaceId: string; readonly id: string; readonly name: string }
   | { readonly kind: 'move'; readonly subject: MoveSubject }
   | { readonly kind: 'bulk'; readonly subject: BulkSubject }
-  | { readonly kind: 'settings'; readonly folderId: string; readonly name: string; readonly rule: string }
+  | { readonly kind: 'settings'; readonly folderId: string; readonly name: string; readonly rule: string; readonly chooseFolder?: boolean }
   | { readonly kind: 'renameWorkspace'; readonly id: string; readonly title: string }
   | { readonly kind: 'deleteWorkspace'; readonly id: string; readonly title: string }
   | {
@@ -138,6 +141,9 @@ function flatten(
       case 'unfiled':
         out.push({ kind: 'bucket', key: node.id, depth, id: node.id, label: node.name, count: node.count })
         if (!state.collapsed.has(node.id)) {
+          if (node.id === UNFILED_NODE_ID && state.suggestion !== undefined) {
+            out.push({ kind: 'suggestion', key: `suggestion:${node.id}`, depth: depth + 1, suggestion: state.suggestion })
+          }
           for (const child of node.children) {
             if (child.kind === 'workspace') pushWorkspace(child, state, out, depth + 1, null)
           }
@@ -290,6 +296,18 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       : [{ id: group.workspaceId, name: group.label, path: group.path }]),
     [groups],
   )
+  const ruleFolders = useMemo<RulePreviewFolder[]>(
+    () => document.workspaceFolders.map(folder => ({
+      id: folder.id,
+      order: folder.order,
+      ...(folder.autoRule === undefined ? {} : { autoRule: folder.autoRule }),
+    })),
+    [document.workspaceFolders],
+  )
+  const manualWorkspaceIds = useMemo(
+    () => Object.keys(document.workspaceAssignments),
+    [document.workspaceAssignments],
+  )
 
   // Flat mode is the zero-folder layout applied to the current document.
   const effectiveDocument: OrganizerDocument = view.mode === 'flat'
@@ -304,11 +322,56 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
     ...(ui.state?.derived === undefined ? {} : { autofiled: ui.state.derived }),
   }), [groups, effectiveDocument, collapsed, view.query, ui.state?.derived])
 
+  const folderChoices = useMemo(() => {
+    const out: { readonly id: string; readonly name: string }[] = []
+    const walk = (nodes: readonly SidebarNode[]): void => {
+      for (const node of nodes) {
+        if (node.kind !== 'folder') continue
+        out.push({ id: node.id, name: node.name })
+        walk(node.children)
+      }
+    }
+    walk(projected.nodes)
+    return out
+  }, [projected.nodes])
+
+  const unfiledSuggestion = useMemo<AutoRuleSuggestion | undefined>(() => {
+    if (projected.flatFallback || view.query.trim() !== '') return undefined
+    const bucket = projected.nodes.find(node => node.kind === 'unfiled')
+    if (bucket?.kind !== 'unfiled') return undefined
+    const candidates = bucket.children.flatMap(workspace => workspace.group.path === undefined
+      || document.workspaceAssignments[workspace.id] !== undefined
+      ? []
+      : [{ id: workspace.id, name: workspace.name, path: workspace.group.path }])
+    return suggestAutoRule(candidates, ui.state?.home)
+  }, [projected, document.workspaceAssignments, view.query, ui.state?.home])
+
+  const openSuggestedRule = useCallback((suggestion: AutoRuleSuggestion) => {
+    const target = folderChoices.find(folder => folder.name.toLowerCase() === suggestion.name.toLowerCase())
+      ?? folderChoices[0]
+    if (target === undefined) return
+    setDialog({ kind: 'settings', folderId: target.id, name: target.name, rule: suggestion.rule, chooseFolder: true })
+  }, [folderChoices])
+
+  const chooseSettingsFolder = useCallback((folderId: string) => {
+    setDialog((current) => {
+      if (current?.kind !== 'settings') return current
+      const folder = document.workspaceFolders.find(candidate => candidate.id === folderId)
+      if (folder === undefined) return current
+      return { ...current, folderId: folder.id, name: folder.name }
+    })
+  }, [document.workspaceFolders])
+
   const rows = useMemo<RenderRow[]>(() => {
     const out: RenderRow[] = []
-    flatten(projected.nodes, { collapsed, expanded, sessionLimit }, out, 0, null)
+    flatten(projected.nodes, {
+      collapsed,
+      expanded,
+      sessionLimit,
+      ...(unfiledSuggestion === undefined ? {} : { suggestion: unfiledSuggestion }),
+    }, out, 0, null)
     return out
-  }, [projected.nodes, collapsed, expanded, sessionLimit])
+  }, [projected.nodes, collapsed, expanded, sessionLimit, unfiledSuggestion])
 
   const currentSessionId = useMemo(() => currentRowSessionId(list), [list])
 
@@ -798,6 +861,9 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       case 'more':
         toggleExpanded(row.containerId)
         break
+      case 'suggestion':
+        openSuggestedRule(row.suggestion)
+        break
     }
   }
 
@@ -1249,6 +1315,18 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
             drag={dragProps(null, { id: row.id, kind: 'bucket' })}
           />
         )
+      case 'suggestion':
+        return (
+          <SuggestionRow
+            key={row.key}
+            rowKey={`row-${row.key}`}
+            id={row.key}
+            depth={row.depth}
+            label={t('unfiled.suggestRule', { count: row.suggestion.count, rule: row.suggestion.rule })}
+            ctx={rowsContext}
+            onSelect={() => openSuggestedRule(row.suggestion)}
+          />
+        )
       case 'workspace':
         return (
           <WorkspaceRow
@@ -1479,9 +1557,15 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
         return (
           <FolderSettingsDialog
             t={t}
+            folderId={dialog.folderId}
             folderName={dialog.name}
             rule={dialog.rule}
             workspaces={ruleWorkspaces}
+            folders={ruleFolders}
+            manualWorkspaceIds={manualWorkspaceIds}
+            {...(dialog.chooseFolder === true
+              ? { folderChoices, onChooseFolder: chooseSettingsFolder }
+              : {})}
             home={ui.state?.home}
             persisted={persisted}
             busy={settingsBusy}

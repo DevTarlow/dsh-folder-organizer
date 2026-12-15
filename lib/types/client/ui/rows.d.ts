@@ -193,5 +193,18 @@ export interface BucketRowProps {
 }
 /** A bucket header (Unfiled, or the ungrouped session bucket). */
 export declare function BucketRow({ id, label, count, depth, ctx, drag, rowKey }: BucketRowProps): JSX.Element;
+/** Props of the suggested auto-file rule row under Unfiled. */
+export interface SuggestionRowProps {
+    /** DOM id so the tree can point `aria-activedescendant` at this row. */
+    readonly rowKey: string;
+    /** Row identity used by the keyboard cursor. */
+    readonly id: string;
+    readonly depth: number;
+    readonly label: string;
+    readonly ctx: RowsContext;
+    readonly onSelect: () => void;
+}
+/** The suggested auto-file rule offered inside the Unfiled bucket. */
+export declare function SuggestionRow({ rowKey, id, depth, label, ctx, onSelect }: SuggestionRowProps): JSX.Element;
 /** Rows are exported individually; this keeps the module's public surface explicit. */
 export type { FolderNode, SessionFolderNode, UnfiledNode, WorkspaceNode };

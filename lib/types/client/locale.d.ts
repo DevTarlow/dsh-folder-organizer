@@ -44,6 +44,7 @@ export declare const zh: {
     'group.sessionLimit': string;
     'sessionLimit.option': string;
     unfiled: string;
+    'unfiled.suggestRule': string;
     unfiledSessions: string;
     ungrouped: string;
     'folder.namePlaceholder': string;
@@ -67,6 +68,7 @@ export declare const zh: {
     'settings.title': string;
     'settings.autoRule': string;
     'settings.autoRuleHint': string;
+    'settings.folder': string;
     'settings.ruleMatches': string;
     'settings.ruleNoMatches': string;
     'settings.save': string;

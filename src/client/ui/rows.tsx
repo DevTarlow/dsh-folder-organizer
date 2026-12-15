@@ -643,5 +643,37 @@ export function BucketRow({ id, label, count, depth, ctx, drag, rowKey }: Bucket
   )
 }
 
+/** Props of the suggested auto-file rule row under Unfiled. */
+export interface SuggestionRowProps {
+  /** DOM id so the tree can point `aria-activedescendant` at this row. */
+  readonly rowKey: string
+  /** Row identity used by the keyboard cursor. */
+  readonly id: string
+  readonly depth: number
+  readonly label: string
+  readonly ctx: RowsContext
+  readonly onSelect: () => void
+}
+
+/** The suggested auto-file rule offered inside the Unfiled bucket. */
+export function SuggestionRow({ rowKey, id, depth, label, ctx, onSelect }: SuggestionRowProps): JSX.Element {
+  return (
+    <div
+      className="dfo-row dfo-row--suggestion"
+      style={depthStyle(depth)}
+      role="treeitem"
+      id={rowKey}
+      data-row-id={id}
+      data-active={ctx.activeId === id}
+      aria-level={depth + 1}
+      onClick={onSelect}
+    >
+      <span className="dfo-twisty-spacer" />
+      <span className="dfo-rule" aria-hidden="true"><Icon name="bolt" size={11} /></span>
+      <span className="dfo-name" title={label}>{label}</span>
+    </div>
+  )
+}
+
 /** Rows are exported individually; this keeps the module's public surface explicit. */
 export type { FolderNode, SessionFolderNode, UnfiledNode, WorkspaceNode }

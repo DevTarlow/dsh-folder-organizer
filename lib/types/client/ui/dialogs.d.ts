@@ -6,7 +6,7 @@
  */
 import type { JSX } from 'react';
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client';
-import type { RulePreviewWorkspace } from '../../shared/organize.ts';
+import type { RulePreviewFolder, RulePreviewWorkspace } from '../../shared/organize.ts';
 /** One selectable folder in the Move picker. */
 export interface MoveOption {
     readonly id: string;
@@ -97,9 +97,20 @@ export declare function BulkArchiveDialog(props: BulkArchiveDialogProps): JSX.El
 /** Props of the folder-settings dialog. */
 export interface FolderSettingsDialogProps {
     readonly t: TranslateNS<'folder-organizer'>;
+    readonly folderId: string;
     readonly folderName: string;
     readonly rule: string;
     readonly workspaces: readonly RulePreviewWorkspace[];
+    /** Every stored folder and its rule, so the preview respects precedence. */
+    readonly folders: readonly RulePreviewFolder[];
+    /** Workspaces with an explicit assignment; auto-rules never claim them. */
+    readonly manualWorkspaceIds: readonly string[];
+    /** Destination choices when the dialog opens from a suggested unfiled rule. */
+    readonly folderChoices?: readonly {
+        readonly id: string;
+        readonly name: string;
+    }[];
+    readonly onChooseFolder?: (folderId: string) => void;
     readonly home?: string;
     readonly persisted: boolean;
     readonly busy: boolean;

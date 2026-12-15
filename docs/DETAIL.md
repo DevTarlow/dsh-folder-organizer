@@ -52,8 +52,12 @@ familiar flat Workspace list with no organizer chrome.
   `/srv/**`). Workspaces with **no manual assignment** are claimed on read, so
   changing a rule re-files retroactively and never overrides a manual choice. A
   small bolt on the folder row marks a folder that has a rule. Folder settings
-  lists the current workspaces the typed rule matches, with a count, updating as
-  you type; nothing is written until **Save rule** or **Clear rule**.
+  previews the current workspaces the typed rule would actually claim, with a
+  count, updating as you type; explicit assignments are omitted and a more
+  specific existing folder rule keeps precedence. When two or more unassigned
+  unfiled workspaces share a parent directory, **Unfiled** offers a suggested
+  rule such as `~/work/*` that opens folder settings with the rule prefilled and
+  a destination picker; nothing is written until **Save rule** or **Clear rule**.
 - **Backup.** Export the whole layout as JSON and import it back. Imports refuse
   an unknown document version, and rows naming a Workspace this Host no longer
   knows are pruned.

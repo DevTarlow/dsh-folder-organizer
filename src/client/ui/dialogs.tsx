@@ -5,11 +5,11 @@
  * @module dsh-folder-organizer/client/ui/dialogs
  */
 
-import { useMemo, useRef, useState } from 'react'
+import { useId, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
 import { workspacesMatchingRule } from '../../shared/organize.ts'
-import type { RulePreviewWorkspace } from '../../shared/organize.ts'
+import type { RulePreviewFolder, RulePreviewWorkspace } from '../../shared/organize.ts'
 import { Icon } from '../icons.tsx'
 import { Button, Modal, TextField } from './primitives.tsx'
 
@@ -255,9 +255,17 @@ export function BulkArchiveDialog(props: BulkArchiveDialogProps): JSX.Element {
 /** Props of the folder-settings dialog. */
 export interface FolderSettingsDialogProps {
   readonly t: TranslateNS<'folder-organizer'>
+  readonly folderId: string
   readonly folderName: string
   readonly rule: string
   readonly workspaces: readonly RulePreviewWorkspace[]
+  /** Every stored folder and its rule, so the preview respects precedence. */
+  readonly folders: readonly RulePreviewFolder[]
+  /** Workspaces with an explicit assignment; auto-rules never claim them. */
+  readonly manualWorkspaceIds: readonly string[]
+  /** Destination choices when the dialog opens from a suggested unfiled rule. */
+  readonly folderChoices?: readonly { readonly id: string; readonly name: string }[]
+  readonly onChooseFolder?: (folderId: string) => void
   readonly home?: string
   readonly persisted: boolean
   readonly busy: boolean
@@ -273,9 +281,15 @@ export interface FolderSettingsDialogProps {
 export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Element {
   const { t } = props
   const [rule, setRule] = useState(props.rule)
+  const folderSelectId = useId()
   const matches = useMemo(
-    () => workspacesMatchingRule(props.workspaces, rule, props.home),
-    [props.workspaces, props.home, rule],
+    () => workspacesMatchingRule(props.workspaces, rule, {
+      ...(props.home === undefined ? {} : { home: props.home }),
+      folderId: props.folderId,
+      folders: props.folders,
+      manualWorkspaceIds: props.manualWorkspaceIds,
+    }),
+    [props.workspaces, props.home, props.folderId, props.folders, props.manualWorkspaceIds, rule],
   )
 
   return (
@@ -293,6 +307,23 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
         hint={t('settings.autoRuleHint')}
         maxLength={200}
       />
+      {props.folderChoices === undefined || props.onChooseFolder === undefined
+        ? null
+        : (
+          <div className="dfo-field">
+            <label htmlFor={folderSelectId}>{t('settings.folder')}</label>
+            <select
+              id={folderSelectId}
+              className="dfo-text-input"
+              value={props.folderId}
+              onChange={(event) => { props.onChooseFolder?.(event.target.value) }}
+            >
+              {props.folderChoices.map(choice => (
+                <option key={choice.id} value={choice.id}>{choice.name}</option>
+              ))}
+            </select>
+          </div>
+        )}
       <div className="dfo-popover-title">{t('settings.ruleMatches')} · {matches.length}</div>
       {matches.length === 0
         ? <p className="dfo-quiet">{t('settings.ruleNoMatches')}</p>

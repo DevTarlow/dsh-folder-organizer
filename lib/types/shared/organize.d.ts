@@ -145,14 +145,55 @@ export interface RulePreviewWorkspace {
     readonly name: string;
     readonly path: string;
 }
+/** One stored folder as the rule preview needs it for precedence. */
+export interface RulePreviewFolder {
+    readonly id: string;
+    readonly order: number;
+    readonly autoRule?: string;
+}
+/** Precedence inputs for previewing one folder's auto-file rule. */
+export interface RulePreviewOptions {
+    /** Home directory used to expand a leading `~` in rules. */
+    readonly home?: string;
+    /** Folder whose rule is being edited; defaults to a synthetic preview folder. */
+    readonly folderId?: string;
+    /** Every stored folder and its rule, so existing rules compete for paths. */
+    readonly folders?: readonly RulePreviewFolder[];
+    /** Workspaces with an explicit assignment; auto-rules never claim them. */
+    readonly manualWorkspaceIds?: readonly string[];
+}
 /**
- * Current workspaces whose path a typed auto-file rule matches.
+ * Current workspaces a folder's typed auto-file rule would actually claim.
+ *
+ * Mirrors the Host's precedence rules: explicit assignments win over every
+ * auto-rule, and the candidate rule competes with the other folders' existing
+ * rules under the same longest-match tie-break.
  * @param workspaces - Current workspaces with their Host paths.
  * @param rule - Rule text being previewed.
- * @param home - Home directory expanded from a leading `~`.
+ * @param options - Home directory, edited folder, sibling rules and manual ids.
  * @returns Matching workspaces in input order; empty for an empty rule.
  */
-export declare function workspacesMatchingRule(workspaces: readonly RulePreviewWorkspace[], rule: string, home?: string): RulePreviewWorkspace[];
+export declare function workspacesMatchingRule(workspaces: readonly RulePreviewWorkspace[], rule: string, options?: RulePreviewOptions): RulePreviewWorkspace[];
+/** An auto-file rule inferred from unfiled workspaces sharing a parent directory. */
+export interface AutoRuleSuggestion {
+    /** Suggested rule text, such as `~/work/*`. */
+    readonly rule: string;
+    /** Last path segment of the shared parent, used to seed a folder name. */
+    readonly name: string;
+    /** Number of supplied workspaces the rule covers. */
+    readonly count: number;
+}
+/**
+ * Suggest one auto-file rule for unfiled workspaces that share a parent.
+ *
+ * Picks the directory with the most covered workspaces, preferring the deeper
+ * directory on a tie, and skips the root and the home directory (and its
+ * ancestors) so the suggestion is not a blanket rule for the whole home tree.
+ * @param workspaces - Eligible unfiled workspaces (no explicit assignment).
+ * @param home - Home directory shortened to `~` in the rule.
+ * @returns The suggestion, or undefined when nothing useful is shared.
+ */
+export declare function suggestAutoRule(workspaces: readonly RulePreviewWorkspace[], home?: string): AutoRuleSuggestion | undefined;
 /** The quiet-row caps the view menu offers, smallest to largest. */
 export declare const SESSION_LIST_LIMITS: readonly [3, 5, 8, 10];
 /** One quiet-row cap the view menu can select. */

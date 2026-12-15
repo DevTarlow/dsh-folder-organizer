@@ -206,6 +206,9 @@ export const STYLES = `
 .dfo-row--session[data-current="true"] { background: var(--dsw-alias-interactive-bg-hover, var(--dsw-alias-bg-layer-2)); }
 .dfo-row--session[data-current="true"] > .dfo-name { color: var(--dsw-alias-label-primary); }
 .dfo-row--more { color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.dfo-row--suggestion { color: var(--dsw-alias-label-secondary); cursor: pointer; }
+.dfo-row--suggestion > .dfo-name { font-size: 12px; }
+.dfo-row--suggestion:hover > .dfo-name { color: var(--dsw-alias-label-primary); }
 .dfo-row--more > .dfo-more-label {
   display: inline-flex;
   align-items: center;

@@ -12,6 +12,7 @@
 
 import { buildForest, matchAutoRule } from './tree.ts'
 import type { ForestNode } from './tree.ts'
+import { MAX_RULE_LENGTH } from './schema.ts'
 import type { OrganizerDocument, SessionFolder } from './schema.ts'
 
 /** One session row as the native derivation produced it (presentation input). */
@@ -161,24 +162,131 @@ export interface RulePreviewWorkspace {
   readonly path: string
 }
 
+/** One stored folder as the rule preview needs it for precedence. */
+export interface RulePreviewFolder {
+  readonly id: string
+  readonly order: number
+  readonly autoRule?: string
+}
+
+/** Precedence inputs for previewing one folder's auto-file rule. */
+export interface RulePreviewOptions {
+  /** Home directory used to expand a leading `~` in rules. */
+  readonly home?: string
+  /** Folder whose rule is being edited; defaults to a synthetic preview folder. */
+  readonly folderId?: string
+  /** Every stored folder and its rule, so existing rules compete for paths. */
+  readonly folders?: readonly RulePreviewFolder[]
+  /** Workspaces with an explicit assignment; auto-rules never claim them. */
+  readonly manualWorkspaceIds?: readonly string[]
+}
+
 /** Synthetic folder id used to ask the shared matcher whether one rule claims a path. */
 const RULE_PREVIEW_FOLDER_ID = 'rule-preview'
 
 /**
- * Current workspaces whose path a typed auto-file rule matches.
+ * Current workspaces a folder's typed auto-file rule would actually claim.
+ *
+ * Mirrors the Host's precedence rules: explicit assignments win over every
+ * auto-rule, and the candidate rule competes with the other folders' existing
+ * rules under the same longest-match tie-break.
  * @param workspaces - Current workspaces with their Host paths.
  * @param rule - Rule text being previewed.
- * @param home - Home directory expanded from a leading `~`.
+ * @param options - Home directory, edited folder, sibling rules and manual ids.
  * @returns Matching workspaces in input order; empty for an empty rule.
  */
 export function workspacesMatchingRule(
   workspaces: readonly RulePreviewWorkspace[],
   rule: string,
-  home?: string,
+  options: RulePreviewOptions = {},
 ): RulePreviewWorkspace[] {
   if (rule.trim() === '') return []
-  const folders = [{ id: RULE_PREVIEW_FOLDER_ID, order: 0, autoRule: rule }]
-  return workspaces.filter(workspace => matchAutoRule(workspace.path, folders, home) === RULE_PREVIEW_FOLDER_ID)
+  const folderId = options.folderId ?? RULE_PREVIEW_FOLDER_ID
+  const stored = options.folders ?? []
+  const edited = stored.find(folder => folder.id === folderId)
+  const folders: RulePreviewFolder[] = [
+    ...stored.filter(folder => folder.id !== folderId),
+    { id: folderId, order: edited?.order ?? 0, autoRule: rule },
+  ]
+  const manual = new Set(options.manualWorkspaceIds ?? [])
+  return workspaces.filter(workspace => {
+    if (manual.has(workspace.id)) return false
+    return matchAutoRule(workspace.path, folders, options.home) === folderId
+  })
+}
+
+/** An auto-file rule inferred from unfiled workspaces sharing a parent directory. */
+export interface AutoRuleSuggestion {
+  /** Suggested rule text, such as `~/work/*`. */
+  readonly rule: string
+  /** Last path segment of the shared parent, used to seed a folder name. */
+  readonly name: string
+  /** Number of supplied workspaces the rule covers. */
+  readonly count: number
+}
+
+/** Collapse separators and drop a trailing slash while keeping the root. */
+function normalizeWorkspacePath(value: string): string {
+  const collapsed = value.trim().replace(/\/{2,}/g, '/')
+  return collapsed.length > 1 && collapsed.endsWith('/') ? collapsed.slice(0, -1) : collapsed
+}
+
+/** Every directory prefix of one absolute path, including the path itself. */
+function directoryPrefixes(path: string): string[] {
+  if (!path.startsWith('/')) return []
+  const prefixes: string[] = []
+  for (let index = path.indexOf('/', 1); index !== -1; index = path.indexOf('/', index + 1)) {
+    prefixes.push(path.slice(0, index))
+  }
+  prefixes.push(path)
+  return prefixes
+}
+
+/**
+ * Suggest one auto-file rule for unfiled workspaces that share a parent.
+ *
+ * Picks the directory with the most covered workspaces, preferring the deeper
+ * directory on a tie, and skips the root and the home directory (and its
+ * ancestors) so the suggestion is not a blanket rule for the whole home tree.
+ * @param workspaces - Eligible unfiled workspaces (no explicit assignment).
+ * @param home - Home directory shortened to `~` in the rule.
+ * @returns The suggestion, or undefined when nothing useful is shared.
+ */
+export function suggestAutoRule(
+  workspaces: readonly RulePreviewWorkspace[],
+  home?: string,
+): AutoRuleSuggestion | undefined {
+  const paths = workspaces
+    .map(workspace => normalizeWorkspacePath(workspace.path))
+    .filter(path => path !== '' && path.startsWith('/'))
+  if (paths.length < 2) return undefined
+  const homePath = home === undefined ? undefined : normalizeWorkspacePath(home)
+  const excluded = (prefix: string): boolean => prefix === '/'
+    || (homePath !== undefined && homePath !== '' && homePath !== '/'
+      && (prefix === homePath || homePath.startsWith(`${prefix}/`)))
+  const counts = new Map<string, number>()
+  for (const path of paths) {
+    for (const prefix of directoryPrefixes(path)) {
+      if (excluded(prefix)) continue
+      counts.set(prefix, (counts.get(prefix) ?? 0) + 1)
+    }
+  }
+  const candidates = [...counts.entries()]
+    .filter(([, count]) => count >= 2)
+    .sort((left, right) => right[1] - left[1]
+      || right[0].length - left[0].length
+      || (left[0] < right[0] ? -1 : left[0] > right[0] ? 1 : 0))
+  for (const [prefix, count] of candidates) {
+    const display = homePath !== undefined && homePath !== '' && homePath !== '/'
+      && prefix.startsWith(`${homePath}/`)
+      ? `~${prefix.slice(homePath.length)}`
+      : prefix
+    const rule = `${display}/*`
+    if (rule.length > MAX_RULE_LENGTH) continue
+    const name = prefix.slice(prefix.lastIndexOf('/') + 1)
+    return { rule, name, count }
+  }
+  return undefined
 }
 
 /** The quiet-row caps the view menu offers, smallest to largest. */
