@@ -19,6 +19,7 @@ import {
   UNFILED_NODE_ID,
   UNGROUPED_NODE_ID,
   workspacesMatchingRule,
+  workspacesShadowedByRule,
   workspaceEndIndex,
   workspaceInsertIndex,
 } from '../src/shared/organize.ts'
@@ -413,6 +414,39 @@ describe('workspacesMatchingRule', () => {
       manualWorkspaceIds: [],
     })
     assert.deepEqual(preview.map(workspace => workspace.id), ['w2'])
+  })
+
+  it('reports a path claimed by a more specific folder rule as shadowed', () => {
+    const appOnly = [{ id: 'w1', name: 'App', path: '/home/tarlow/work/app' }]
+    const options = {
+      home,
+      folderId: 'general',
+      folders: [
+        { id: 'specific', name: 'App folder', order: 5, autoRule: '~/work/app/*' },
+        { id: 'general', name: 'Work', order: 1, autoRule: '~/work/*' },
+      ],
+      manualWorkspaceIds: [],
+    }
+    assert.deepEqual(workspacesMatchingRule(appOnly, '~/work/*', options), [])
+    const shadowed = workspacesShadowedByRule(appOnly, '~/work/*', options)
+    assert.equal(shadowed.length, 1)
+    assert.equal(shadowed[0]?.workspace.id, 'w1')
+    assert.equal(shadowed[0]?.folderId, 'specific')
+    assert.equal(shadowed[0]?.folderName, 'App folder')
+    assert.equal(shadowed[0]?.rule, '~/work/app/*')
+  })
+
+  it('does not report manual or unrelated workspaces as shadowed', () => {
+    const options = {
+      home,
+      folderId: 'general',
+      folders: [
+        { id: 'specific', name: 'App folder', order: 5, autoRule: '~/work/app/*' },
+        { id: 'general', name: 'Work', order: 1, autoRule: '~/work/*' },
+      ],
+      manualWorkspaceIds: ['w1'],
+    }
+    assert.deepEqual(workspacesShadowedByRule(workspaces, '~/work/*', options), [])
   })
 })
 

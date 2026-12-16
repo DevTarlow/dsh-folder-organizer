@@ -148,6 +148,8 @@ export interface RulePreviewWorkspace {
 /** One stored folder as the rule preview needs it for precedence. */
 export interface RulePreviewFolder {
     readonly id: string;
+    /** Display name, used when reporting that this folder shadows a previewed rule. */
+    readonly name?: string;
     readonly order: number;
     readonly autoRule?: string;
 }
@@ -162,6 +164,16 @@ export interface RulePreviewOptions {
     /** Workspaces with an explicit assignment; auto-rules never claim them. */
     readonly manualWorkspaceIds?: readonly string[];
 }
+/** One workspace a previewed rule matches but another folder's rule claims instead. */
+export interface RulePreviewShadowed {
+    readonly workspace: RulePreviewWorkspace;
+    /** Folder whose rule wins for the workspace path. */
+    readonly folderId: string;
+    /** Display name of the winning folder when its folder was supplied. */
+    readonly folderName?: string;
+    /** Rule text on the winning folder. */
+    readonly rule: string;
+}
 /**
  * Current workspaces a folder's typed auto-file rule would actually claim.
  *
@@ -174,6 +186,18 @@ export interface RulePreviewOptions {
  * @returns Matching workspaces in input order; empty for an empty rule.
  */
 export declare function workspacesMatchingRule(workspaces: readonly RulePreviewWorkspace[], rule: string, options?: RulePreviewOptions): RulePreviewWorkspace[];
+/**
+ * Current workspaces a folder's typed rule matches but another folder's rule
+ * claims under precedence.
+ *
+ * Mirrors {@link workspacesMatchingRule} so the dialog can explain an empty
+ * preview without changing which workspaces the rule actually claims.
+ * @param workspaces - Current workspaces with their Host paths.
+ * @param rule - Rule text being previewed.
+ * @param options - Home directory, edited folder, sibling rules and manual ids.
+ * @returns Shadowed matches in input order; empty for an empty rule.
+ */
+export declare function workspacesShadowedByRule(workspaces: readonly RulePreviewWorkspace[], rule: string, options?: RulePreviewOptions): RulePreviewShadowed[];
 /** An auto-file rule inferred from unfiled workspaces sharing a parent directory. */
 export interface AutoRuleSuggestion {
     /** Suggested rule text, such as `~/work/*`. */

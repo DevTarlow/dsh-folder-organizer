@@ -165,6 +165,8 @@ export interface RulePreviewWorkspace {
 /** One stored folder as the rule preview needs it for precedence. */
 export interface RulePreviewFolder {
   readonly id: string
+  /** Display name, used when reporting that this folder shadows a previewed rule. */
+  readonly name?: string
   readonly order: number
   readonly autoRule?: string
 }
@@ -183,6 +185,30 @@ export interface RulePreviewOptions {
 
 /** Synthetic folder id used to ask the shared matcher whether one rule claims a path. */
 const RULE_PREVIEW_FOLDER_ID = 'rule-preview'
+
+/** One workspace a previewed rule matches but another folder's rule claims instead. */
+export interface RulePreviewShadowed {
+  readonly workspace: RulePreviewWorkspace
+  /** Folder whose rule wins for the workspace path. */
+  readonly folderId: string
+  /** Display name of the winning folder when its folder was supplied. */
+  readonly folderName?: string
+  /** Rule text on the winning folder. */
+  readonly rule: string
+}
+
+/** Folders competing in a rule preview: stored siblings plus the typed rule. */
+function rulePreviewFolders(
+  rule: string,
+  folderId: string,
+  stored: readonly RulePreviewFolder[],
+): RulePreviewFolder[] {
+  const edited = stored.find(folder => folder.id === folderId)
+  return [
+    ...stored.filter(folder => folder.id !== folderId),
+    { id: folderId, order: edited?.order ?? 0, autoRule: rule },
+  ]
+}
 
 /**
  * Current workspaces a folder's typed auto-file rule would actually claim.
@@ -203,16 +229,56 @@ export function workspacesMatchingRule(
   if (rule.trim() === '') return []
   const folderId = options.folderId ?? RULE_PREVIEW_FOLDER_ID
   const stored = options.folders ?? []
-  const edited = stored.find(folder => folder.id === folderId)
-  const folders: RulePreviewFolder[] = [
-    ...stored.filter(folder => folder.id !== folderId),
-    { id: folderId, order: edited?.order ?? 0, autoRule: rule },
-  ]
+  const folders = rulePreviewFolders(rule, folderId, stored)
   const manual = new Set(options.manualWorkspaceIds ?? [])
   return workspaces.filter(workspace => {
     if (manual.has(workspace.id)) return false
     return matchAutoRule(workspace.path, folders, options.home) === folderId
   })
+}
+
+/**
+ * Current workspaces a folder's typed rule matches but another folder's rule
+ * claims under precedence.
+ *
+ * Mirrors {@link workspacesMatchingRule} so the dialog can explain an empty
+ * preview without changing which workspaces the rule actually claims.
+ * @param workspaces - Current workspaces with their Host paths.
+ * @param rule - Rule text being previewed.
+ * @param options - Home directory, edited folder, sibling rules and manual ids.
+ * @returns Shadowed matches in input order; empty for an empty rule.
+ */
+export function workspacesShadowedByRule(
+  workspaces: readonly RulePreviewWorkspace[],
+  rule: string,
+  options: RulePreviewOptions = {},
+): RulePreviewShadowed[] {
+  if (rule.trim() === '') return []
+  const folderId = options.folderId ?? RULE_PREVIEW_FOLDER_ID
+  const stored = options.folders ?? []
+  const edited = stored.find(folder => folder.id === folderId)
+  const candidate: RulePreviewFolder = { id: folderId, order: edited?.order ?? 0, autoRule: rule }
+  const folders: RulePreviewFolder[] = [
+    ...stored.filter(folder => folder.id !== folderId),
+    candidate,
+  ]
+  const byId = new Map(stored.map(folder => [folder.id, folder]))
+  const manual = new Set(options.manualWorkspaceIds ?? [])
+  const shadowed: RulePreviewShadowed[] = []
+  for (const workspace of workspaces) {
+    if (manual.has(workspace.id)) continue
+    const winner = matchAutoRule(workspace.path, folders, options.home)
+    if (winner === undefined || winner === folderId) continue
+    if (matchAutoRule(workspace.path, [candidate], options.home) !== folderId) continue
+    const claiming = byId.get(winner)
+    shadowed.push({
+      workspace,
+      folderId: winner,
+      ...(claiming?.name === undefined ? {} : { folderName: claiming.name }),
+      rule: claiming?.autoRule ?? '',
+    })
+  }
+  return shadowed
 }
 
 /** An auto-file rule inferred from unfiled workspaces sharing a parent directory. */

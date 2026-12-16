@@ -299,6 +299,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
   const ruleFolders = useMemo<RulePreviewFolder[]>(
     () => document.workspaceFolders.map(folder => ({
       id: folder.id,
+      name: folder.name,
       order: folder.order,
       ...(folder.autoRule === undefined ? {} : { autoRule: folder.autoRule }),
     })),

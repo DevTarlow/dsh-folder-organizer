@@ -71,6 +71,7 @@ export declare const zh: {
     'settings.folder': string;
     'settings.ruleMatches': string;
     'settings.ruleNoMatches': string;
+    'settings.ruleShadowed': string;
     'settings.save': string;
     'settings.clear': string;
     'settings.export': string;

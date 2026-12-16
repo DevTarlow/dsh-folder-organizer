@@ -8,7 +8,7 @@
 import { useId, useMemo, useRef, useState } from 'react'
 import type { JSX } from 'react'
 import type { TranslateNS } from '@deepseek-ai/dsh-client-ui-slots/client'
-import { workspacesMatchingRule } from '../../shared/organize.ts'
+import { workspacesMatchingRule, workspacesShadowedByRule } from '../../shared/organize.ts'
 import type { RulePreviewFolder, RulePreviewWorkspace } from '../../shared/organize.ts'
 import { Icon } from '../icons.tsx'
 import { Button, Modal, TextField } from './primitives.tsx'
@@ -291,6 +291,26 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
     }),
     [props.workspaces, props.home, props.folderId, props.folders, props.manualWorkspaceIds, rule],
   )
+  const shadowed = useMemo(
+    () => workspacesShadowedByRule(props.workspaces, rule, {
+      ...(props.home === undefined ? {} : { home: props.home }),
+      folderId: props.folderId,
+      folders: props.folders,
+      manualWorkspaceIds: props.manualWorkspaceIds,
+    }),
+    [props.workspaces, props.home, props.folderId, props.folders, props.manualWorkspaceIds, rule],
+  )
+  const shadowingFolders = useMemo(() => {
+    const seen = new Set<string>()
+    const folders: string[] = []
+    for (const item of shadowed) {
+      if (seen.has(item.folderId)) continue
+      seen.add(item.folderId)
+      const name = item.folderName ?? item.folderId
+      folders.push(item.rule === '' ? name : `${name} (${item.rule})`)
+    }
+    return folders
+  }, [shadowed])
 
   return (
     <Modal
@@ -336,6 +356,13 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
               </div>
             ))}
           </div>
+        )}
+      {shadowed.length === 0
+        ? null
+        : (
+          <p className="dfo-warn">
+            {t('settings.ruleShadowed', { count: shadowed.length, folders: shadowingFolders.join(', ') })}
+          </p>
         )}
       <div className="dfo-actions" style={{ justifyContent: 'flex-start' }}>
         <Button

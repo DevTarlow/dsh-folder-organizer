@@ -54,7 +54,9 @@ familiar flat Workspace list with no organizer chrome.
   small bolt on the folder row marks a folder that has a rule. Folder settings
   previews the current workspaces the typed rule would actually claim, with a
   count, updating as you type; explicit assignments are omitted and a more
-  specific existing folder rule keeps precedence. When two or more unassigned
+  specific existing folder rule keeps precedence. Matches claimed by another
+  folder rule are called out by folder name and rule, so an empty preview still
+  explains where those paths went. When two or more unassigned
   unfiled workspaces share a parent directory, **Unfiled** offers a suggested
   rule such as `~/work/*` that opens folder settings with the rule prefilled and
   a destination picker; nothing is written until **Save rule** or **Clear rule**.
