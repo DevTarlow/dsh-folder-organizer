@@ -363,6 +363,15 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
     })
   }, [document.workspaceFolders])
 
+  const openShadowingFolder = useCallback((folderId: string) => {
+    setDialog((current) => {
+      if (current?.kind !== 'settings') return current
+      const folder = document.workspaceFolders.find(candidate => candidate.id === folderId)
+      if (folder === undefined) return current
+      return { kind: 'settings', folderId: folder.id, name: folder.name, rule: folder.autoRule ?? '' }
+    })
+  }, [document.workspaceFolders])
+
   const rows = useMemo<RenderRow[]>(() => {
     const out: RenderRow[] = []
     flatten(projected.nodes, {
@@ -1557,6 +1566,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
       case 'settings':
         return (
           <FolderSettingsDialog
+            key={dialog.chooseFolder === true ? 'destination' : dialog.folderId}
             t={t}
             folderId={dialog.folderId}
             folderName={dialog.name}
@@ -1564,6 +1574,7 @@ export function FolderOrganizerSidebar(props: FolderOrganizerSidebarProps): JSX.
             workspaces={ruleWorkspaces}
             folders={ruleFolders}
             manualWorkspaceIds={manualWorkspaceIds}
+            onOpenFolder={openShadowingFolder}
             {...(dialog.chooseFolder === true
               ? { folderChoices, onChooseFolder: chooseSettingsFolder }
               : {})}

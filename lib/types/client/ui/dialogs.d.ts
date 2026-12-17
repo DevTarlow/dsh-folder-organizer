@@ -111,6 +111,8 @@ export interface FolderSettingsDialogProps {
         readonly name: string;
     }[];
     readonly onChooseFolder?: (folderId: string) => void;
+    /** Open another folder's settings to edit the rule that is shadowing this one. */
+    readonly onOpenFolder: (folderId: string) => void;
     readonly home?: string;
     readonly persisted: boolean;
     readonly busy: boolean;

@@ -266,6 +266,8 @@ export interface FolderSettingsDialogProps {
   /** Destination choices when the dialog opens from a suggested unfiled rule. */
   readonly folderChoices?: readonly { readonly id: string; readonly name: string }[]
   readonly onChooseFolder?: (folderId: string) => void
+  /** Open another folder's settings to edit the rule that is shadowing this one. */
+  readonly onOpenFolder: (folderId: string) => void
   readonly home?: string
   readonly persisted: boolean
   readonly busy: boolean
@@ -302,12 +304,11 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
   )
   const shadowingFolders = useMemo(() => {
     const seen = new Set<string>()
-    const folders: string[] = []
+    const folders: { readonly id: string; readonly name: string; readonly rule: string }[] = []
     for (const item of shadowed) {
       if (seen.has(item.folderId)) continue
       seen.add(item.folderId)
-      const name = item.folderName ?? item.folderId
-      folders.push(item.rule === '' ? name : `${name} (${item.rule})`)
+      folders.push({ id: item.folderId, name: item.folderName ?? item.folderId, rule: item.rule })
     }
     return folders
   }, [shadowed])
@@ -360,9 +361,22 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
       {shadowed.length === 0
         ? null
         : (
-          <p className="dfo-warn">
-            {t('settings.ruleShadowed', { count: shadowed.length, folders: shadowingFolders.join(', ') })}
-          </p>
+          <div className="dfo-warn">
+            <span>{t('settings.ruleShadowed', { count: shadowed.length })}</span>
+            <div className="dfo-shadow-folders">
+              {shadowingFolders.map(folder => (
+                <button
+                  key={folder.id}
+                  type="button"
+                  className="dfo-shadow-link"
+                  disabled={props.busy}
+                  onClick={() => { props.onOpenFolder(folder.id) }}
+                >
+                  {folder.rule === '' ? folder.name : `${folder.name} (${folder.rule})`}
+                </button>
+              ))}
+            </div>
+          </div>
         )}
       <div className="dfo-actions" style={{ justifyContent: 'flex-start' }}>
         <Button

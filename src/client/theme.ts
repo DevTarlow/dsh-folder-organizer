@@ -429,6 +429,19 @@ export const STYLES = `
 .dfo-quiet { color: var(--dsw-alias-label-secondary); font-size: 11.5px; }
 .dfo-empty { padding: 12px 8px; color: var(--dsw-alias-label-secondary); font-size: 12px; }
 .dfo-warn { color: var(--dsw-alias-state-warn-primary); font-size: 11.5px; }
+.dfo-shadow-folders { display: flex; flex-wrap: wrap; gap: 2px 8px; margin-top: 3px; }
+.dfo-shadow-link {
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  font: inherit;
+  text-decoration: underline;
+  cursor: pointer;
+}
+.dfo-shadow-link:hover { text-decoration-thickness: 2px; }
+.dfo-shadow-link:disabled { opacity: 0.5; cursor: default; }
+.dfo-shadow-link:focus-visible { outline: 2px solid var(--dsw-alias-brand-primary); outline-offset: 1px; }
 .dfo-error { color: var(--dsw-alias-state-error-primary); font-size: 11.5px; }
 .dfo-banner {
   margin: 0 var(--dsh-sidebar-inline-padding, 8px) 4px;
