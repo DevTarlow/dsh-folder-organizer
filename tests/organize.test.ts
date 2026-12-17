@@ -360,10 +360,10 @@ describe('workspace folders', () => {
 })
 
 describe('workspacesMatchingRule', () => {
-  const home = '/home/tarlow'
+  const home = '/home/tester'
   const workspaces = [
-    { id: 'w1', name: 'App', path: '/home/tarlow/work/app' },
-    { id: 'w2', name: 'Site', path: '/home/tarlow/work/site' },
+    { id: 'w1', name: 'App', path: '/home/tester/work/app' },
+    { id: 'w2', name: 'Site', path: '/home/tester/work/site' },
     { id: 'w3', name: 'Other', path: '/srv/other' },
   ]
 
@@ -417,7 +417,7 @@ describe('workspacesMatchingRule', () => {
   })
 
   it('reports a path claimed by a more specific folder rule as shadowed', () => {
-    const appOnly = [{ id: 'w1', name: 'App', path: '/home/tarlow/work/app' }]
+    const appOnly = [{ id: 'w1', name: 'App', path: '/home/tester/work/app' }]
     const options = {
       home,
       folderId: 'general',
@@ -451,12 +451,12 @@ describe('workspacesMatchingRule', () => {
 })
 
 describe('suggestAutoRule', () => {
-  const home = '/home/tarlow'
+  const home = '/home/tester'
 
   it('suggests ~/work/* for two unfiled workspaces under ~/work/', () => {
     const workspaces = [
-      { id: 'w1', name: 'App', path: '/home/tarlow/work/app' },
-      { id: 'w2', name: 'Site', path: '/home/tarlow/work/site' },
+      { id: 'w1', name: 'App', path: '/home/tester/work/app' },
+      { id: 'w2', name: 'Site', path: '/home/tester/work/site' },
     ]
     const suggestion = suggestAutoRule(workspaces, home)
     assert.deepEqual(suggestion, { rule: '~/work/*', name: 'work', count: 2 })
@@ -470,10 +470,10 @@ describe('suggestAutoRule', () => {
   })
 
   it('does not suggest a rule for one workspace or for the home directory alone', () => {
-    assert.equal(suggestAutoRule([{ id: 'w1', name: 'App', path: '/home/tarlow/work/app' }], home), undefined)
+    assert.equal(suggestAutoRule([{ id: 'w1', name: 'App', path: '/home/tester/work/app' }], home), undefined)
     assert.equal(suggestAutoRule([
-      { id: 'w1', name: 'App', path: '/home/tarlow/work/app' },
-      { id: 'w2', name: 'Site', path: '/home/tarlow/projects/site' },
+      { id: 'w1', name: 'App', path: '/home/tester/work/app' },
+      { id: 'w2', name: 'Site', path: '/home/tester/projects/site' },
     ], home), undefined)
   })
 

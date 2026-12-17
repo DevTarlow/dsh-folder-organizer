@@ -190,7 +190,7 @@ describe('deleteFolder', () => {
 })
 
 describe('auto-file rules', () => {
-  const home = '/home/tarlow'
+  const home = '/home/tester'
 
   it('matches a prefix on a segment boundary only', () => {
     const matcher = compileAutoRule('/work', home)
@@ -213,8 +213,8 @@ describe('auto-file rules', () => {
   it('expands a leading tilde', () => {
     const matcher = compileAutoRule('~/work/*', home)
     assert.ok(matcher)
-    assert.equal(matcher('/home/tarlow/work/demo'), true)
-    assert.equal(matcher('/home/tarlow/workbench'), false)
+    assert.equal(matcher('/home/tester/work/demo'), true)
+    assert.equal(matcher('/home/tester/workbench'), false)
   })
 
   it('keeps a single star inside one path segment', () => {
@@ -233,7 +233,7 @@ describe('auto-file rules', () => {
   })
 
   it('picks the longest matching rule', () => {
-    const claimed = matchAutoRule('/home/tarlow/work/client/app', [
+    const claimed = matchAutoRule('/home/tester/work/client/app', [
       { id: 'broad', order: 0, autoRule: '~/work/*' },
       { id: 'narrow', order: 5, autoRule: '~/work/client/*' },
     ], home)

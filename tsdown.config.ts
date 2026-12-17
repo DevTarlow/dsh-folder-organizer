@@ -10,8 +10,17 @@
  * `DSH_CHECKOUT` overrides the default location; `lib/` is committed, so an
  * installation never runs this file.
  */
-const checkout = process.env.DSH_CHECKOUT ?? '/home/tarlow/deepseek-harness'
+import { homedir } from 'node:os'
+import { join } from 'node:path'
+
+const checkout = process.env.DSH_CHECKOUT ?? join(homedir(), 'deepseek-harness')
 const preset = new URL('packages/client/tsdown.client.ts', `file://${checkout}/`).href
 const { clientBundle } = await import(preset)
 
-export default clientBundle(import.meta.dirname, ['src/index.ts'])
+export default clientBundle(import.meta.dirname, ['src/index.ts'], {
+  lib: {
+    // Region comments name the machine path used to inline zod; keep the
+    // committed Host bundle independent of where its checkout lived.
+    inputOptions: { experimental: { attachDebugInfo: 'none' } },
+  },
+})

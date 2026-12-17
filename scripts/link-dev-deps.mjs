@@ -9,11 +9,12 @@
  * module table (runtime), which is why only these few are needed.
  */
 import { existsSync, lstatSync, mkdirSync, rmSync, symlinkSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const checkout = resolve(process.env.DSH_CHECKOUT ?? '/home/tarlow/deepseek-harness')
+const checkout = resolve(process.env.DSH_CHECKOUT ?? join(homedir(), 'deepseek-harness'))
 
 /** `[package name, directory under the checkout]`. */
 const PACKAGES = [
@@ -29,6 +30,13 @@ if (!existsSync(join(checkout, 'node_modules'))) {
 }
 
 const modulesDir = join(root, 'node_modules')
+mkdirSync(modulesDir, { recursive: true })
+
+// `tsconfig.json` cannot expand environment variables, so its `paths` resolve
+// checkout packages through this git-ignored link instead of an absolute path.
+const checkoutLink = join(modulesDir, 'dsh-checkout')
+if (existsSync(checkoutLink) || isSymlink(checkoutLink)) rmSync(checkoutLink, { recursive: true, force: true })
+symlinkSync(checkout, checkoutLink, 'junction')
 
 for (const [name, relative] of PACKAGES) {
   const target = join(checkout, relative)

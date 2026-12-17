@@ -72,14 +72,14 @@ No runtime configuration is needed. `cordis.patch.yml` adds one Loader row:
       name: 'dsh-folder-organizer'
 ```
 
-To run tests or rebuild `lib/`, you need a built DeepSeek Harness checkout (`DSH_CHECKOUT`, defaulting to `/home/tarlow/deepseek-harness`) and Node 26 (or a Node build with native TypeScript execution for `node --test tests/*.test.ts`; system Node 22 without TypeScript support will fail on `.ts` test files).
+To run tests or rebuild `lib/`, you need a built DeepSeek Harness checkout (`DSH_CHECKOUT`, defaulting to `$HOME/deepseek-harness`) and Node 26 (or a Node build with native TypeScript execution for `node --test tests/*.test.ts`; system Node 22 without TypeScript support will fail on `.ts` test files).
 
 | Variable | Default | Purpose |
 |---|---|---|
-| `DSH_CHECKOUT` | `/home/tarlow/deepseek-harness` | Built DeepSeek Harness checkout used for types, `tsc`, `tsdown`, and `zod` symlinks |
+| `DSH_CHECKOUT` | `$HOME/deepseek-harness` | Built DeepSeek Harness checkout used for types, `tsc`, `tsdown`, and `zod` symlinks |
 
 ```bash
-export DSH_CHECKOUT=/home/tarlow/deepseek-harness   # default
+export DSH_CHECKOUT=$HOME/deepseek-harness   # default
 npm test        # node --test over the shared engine, schema, protocol, operations, and native tree
 npm run build   # tsc declarations + tsdown bundles into lib/
 npm run verify  # artifact, self-containment, manifest, patch, locale, and icon checks

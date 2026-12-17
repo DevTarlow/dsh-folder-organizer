@@ -7,11 +7,12 @@
  */
 import { spawnSync } from 'node:child_process'
 import { existsSync } from 'node:fs'
+import { homedir } from 'node:os'
 import { dirname, join, resolve } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
 const root = resolve(dirname(fileURLToPath(import.meta.url)), '..')
-const checkout = resolve(process.env.DSH_CHECKOUT ?? '/home/tarlow/deepseek-harness')
+const checkout = resolve(process.env.DSH_CHECKOUT ?? join(homedir(), 'deepseek-harness'))
 const bin = join(checkout, 'node_modules', '.bin')
 
 if (!existsSync(bin)) {
