@@ -283,6 +283,7 @@ export interface FolderSettingsDialogProps {
 export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Element {
   const { t } = props
   const [rule, setRule] = useState(props.rule)
+  const [pendingFolderId, setPendingFolderId] = useState<string | null>(null)
   const folderSelectId = useId()
   const matches = useMemo(
     () => workspacesMatchingRule(props.workspaces, rule, {
@@ -312,6 +313,26 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
     }
     return folders
   }, [shadowed])
+  const pendingFolder = pendingFolderId === null
+    ? undefined
+    : shadowingFolders.find(folder => folder.id === pendingFolderId)
+
+  if (pendingFolder !== undefined) {
+    return (
+      <ConfirmDialog
+        title={t('settings.discardRuleTitle')}
+        body={t('settings.discardRuleBody', { name: props.folderName, folder: pendingFolder.name })}
+        confirmLabel={t('settings.discardRuleConfirm')}
+        cancelLabel={t('dialog.cancel')}
+        danger
+        onCancel={() => setPendingFolderId(null)}
+        onConfirm={() => {
+          setPendingFolderId(null)
+          props.onOpenFolder(pendingFolder.id)
+        }}
+      />
+    )
+  }
 
   return (
     <Modal
@@ -370,7 +391,13 @@ export function FolderSettingsDialog(props: FolderSettingsDialogProps): JSX.Elem
                   type="button"
                   className="dfo-shadow-link"
                   disabled={props.busy}
-                  onClick={() => { props.onOpenFolder(folder.id) }}
+                  onClick={() => {
+                    if (rule === props.rule) {
+                      props.onOpenFolder(folder.id)
+                      return
+                    }
+                    setPendingFolderId(folder.id)
+                  }}
                 >
                   {folder.rule === '' ? folder.name : `${folder.name} (${folder.rule})`}
                 </button>

@@ -57,7 +57,8 @@ familiar flat Workspace list with no organizer chrome.
   specific existing folder rule keeps precedence. Matches claimed by another
   folder rule are called out by folder name and rule, so an empty preview still
   explains where those paths went; clicking a named folder opens that folder's
-  settings to edit its rule. When two or more unassigned
+  settings to edit its rule, asking first before discarding an unsaved rule
+  draft. When two or more unassigned
   unfiled workspaces share a parent directory, **Unfiled** offers a suggested
   rule such as `~/work/*` that opens folder settings with the rule prefilled and
   a destination picker; nothing is written until **Save rule** or **Clear rule**.

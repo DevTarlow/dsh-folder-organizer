@@ -72,6 +72,9 @@ export declare const zh: {
     'settings.ruleMatches': string;
     'settings.ruleNoMatches': string;
     'settings.ruleShadowed': string;
+    'settings.discardRuleTitle': string;
+    'settings.discardRuleBody': string;
+    'settings.discardRuleConfirm': string;
     'settings.save': string;
     'settings.clear': string;
     'settings.export': string;
