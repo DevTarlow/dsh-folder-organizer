@@ -27,7 +27,7 @@ For the full breakdown of menus, drag targets, and edge cases, see [docs/DETAIL.
 
 ## Install
 
-You need DeepSeek Harness (`>=0.2.1-rc.1 <0.3.0`) running in a browser or the desktop app, on Node.js `>=22`. Because `lib/` ships prebuilt JS with no runtime dependencies or install scripts, installing it never runs a build step.
+You need DeepSeek Harness (`^0.4.0-rc.1`) running in a browser or the desktop app, on Node.js `^24.22.3 || >=26.13.1`. Because `lib/` ships prebuilt JS with no runtime dependencies or install scripts, installing it never runs a build step.
 
 1. Open **Plugins** in the left sidebar.
 2. Click **Add plugin** and choose **Install a third-party plugin**.

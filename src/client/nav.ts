@@ -14,12 +14,14 @@ import type {} from '@deepseek-ai/dsh-client-ui-workspace/client'
 import type {} from '@deepseek-ai/dsh-api-workspace-controller/client'
 import type {} from '@deepseek-ai/dsh-api-session-controller/client'
 
+/** One streamed search frame, structurally the shipped `SessionSearchFrame`. */
+type SearchFrame =
+  | { readonly type: 'matches'; readonly items: readonly { readonly sessionId: unknown; readonly snippet: string }[] }
+  | { readonly type: 'done'; readonly hasMore: boolean }
+
 /** The Host message-search face, read structurally. */
 interface SearchFace {
-  search?(query: string, signal: AbortSignal): Promise<
-    | { readonly ok: true; readonly value: { readonly items: readonly { readonly sessionId: unknown; readonly snippet: string }[]; readonly hasMore: boolean } }
-    | { readonly ok: false; readonly error: { readonly code: string; readonly message: string } }
-  >
+  searchStream?(request: { readonly query: string }, signal: AbortSignal): AsyncIterable<SearchFrame>
 }
 
 /**
@@ -111,7 +113,7 @@ export function createNav(ctx: Context): OrganizerNav {
     openInFileManager: async (path) => {
       // Resolving `desktopFiles` on the `remote` service is a guarded
       // namespace access, not a plain property read: the browser half injects
-      // `remote.desktopFiles` in src/client/index.ts, which that access requires.
+      // `remote:desktopFiles` in src/client/index.ts, which that access requires.
       const remote = ctx.get('remote') as unknown as RemoteFace | undefined
       const desktopFiles = remote?.desktopFiles
       if (desktopFiles?.open === undefined) {
@@ -128,13 +130,17 @@ export function createNav(ctx: Context): OrganizerNav {
       // `ctx.sessions` is typed as the controller store here; the search face is
       // read structurally so a future store/service split cannot break the build.
       const service = ctx.get('sessions') as unknown as SearchFace | undefined
-      if (service?.search === undefined) return { items: [], hasMore: false }
-      const result = await service.search(query, signal)
-      if (!result.ok) throw new Error(`${result.error.code}: ${result.error.message}`)
-      return {
-        items: result.value.items.map(item => ({ sessionId: String(item.sessionId), snippet: item.snippet })),
-        hasMore: result.value.hasMore,
+      if (service?.searchStream === undefined) return { items: [], hasMore: false }
+      const items: { sessionId: string; snippet: string }[] = []
+      let hasMore = false
+      for await (const frame of service.searchStream({ query }, signal)) {
+        if (frame.type === 'matches') {
+          for (const item of frame.items) items.push({ sessionId: String(item.sessionId), snippet: item.snippet })
+        } else if (frame.type === 'done') {
+          hasMore = frame.hasMore
+        }
       }
+      return { items, hasMore }
     },
   }
 }

@@ -58,11 +58,19 @@ type RpcHandler = (
   peer: RpcPeer,
 ) => Promise<RpcResult>
 
-/** Registered workspaces, or an empty list while the registry is unavailable. */
-function listWorkspaces(ctx: Context): HostWorkspace[] {
+/**
+ * Registered workspaces with the main directory of each default environment,
+ * or an empty list while the registry is unavailable.
+ * @param ctx - Plugin context.
+ * @returns Workspace id and main directory pairs.
+ */
+export function listWorkspaces(ctx: Context): HostWorkspace[] {
   const registry = ctx.get('workspaceRegistry')
   if (registry === undefined) return []
-  return registry.list().map(workspace => ({ id: String(workspace.id), path: workspace.path }))
+  return registry.list().map(workspace => ({
+    id: String(workspace.id),
+    path: registry.environments.mainDirectory(workspace.defaultEnvironmentId),
+  }))
 }
 
 /** A coded failure result. */

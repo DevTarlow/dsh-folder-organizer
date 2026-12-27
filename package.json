@@ -1,6 +1,6 @@
 {
   "name": "dsh-folder-organizer",
-  "version": "1.0.1",
+  "version": "1.1.0",
   "private": true,
   "license": "MIT",
   "description": "Nested, Host-persisted folders for the DeepSeek Harness sidebar: organise flat Workspaces and Sessions, set icons and accent colours, and roll live activity up onto collapsed folders.",
@@ -35,8 +35,8 @@
     "NOTICE"
   ],
   "engines": {
-    "dsh": ">=0.2.1-rc.1 <0.3.0",
-    "node": ">=22"
+    "dsh": "^0.4.0-rc.1",
+    "node": "^24.22.3 || >=26.13.1"
   },
   "scripts": {
     "build": "node scripts/link-dev-deps.mjs && node scripts/build.mjs",

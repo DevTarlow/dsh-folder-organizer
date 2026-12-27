@@ -15,7 +15,7 @@ import type { Context } from '@deepseek-ai/cordis';
 /**
  * Required services. `slots` waits for the sidebar's declaration through
  * `ctx.slots.inject`, so activation order between the two plugins is irrelevant;
- * the rest must exist before the region can render at all. `remote.desktopFiles` is
+ * the rest must exist before the region can render at all. `remote:desktopFiles` is
  * the namespace service behind `ctx.remote.desktopFiles`; the framework refuses that
  * property access from a fiber that has not injected it, so the workspace
  * file-manager opener depends on this entry.

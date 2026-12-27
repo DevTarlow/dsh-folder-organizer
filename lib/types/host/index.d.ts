@@ -11,12 +11,20 @@
  */
 import type { Context } from '@deepseek-ai/cordis';
 import { FolderOrganizerService } from './service.ts';
+import type { HostWorkspace } from './service.ts';
 declare module '@deepseek-ai/cordis' {
     interface Context {
         /** The organizer's Host service: document reads and validated mutations. */
         folderOrganizer: FolderOrganizerService;
     }
 }
+/**
+ * Registered workspaces with the main directory of each default environment,
+ * or an empty list while the registry is unavailable.
+ * @param ctx - Plugin context.
+ * @returns Workspace id and main directory pairs.
+ */
+export declare function listWorkspaces(ctx: Context): HostWorkspace[];
 /**
  * Activate the Host half.
  * @param ctx - Plugin context.

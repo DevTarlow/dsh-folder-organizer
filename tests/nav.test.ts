@@ -16,6 +16,11 @@ function contextWith(remote: unknown): Parameters<typeof createNav>[0] {
   return { get: (name: string) => (name === 'remote' ? remote : undefined) } as unknown as Parameters<typeof createNav>[0]
 }
 
+/** A client context whose only service is a fake Sessions service. */
+function contextWithSessions(sessions: unknown): Parameters<typeof createNav>[0] {
+  return { get: (name: string) => (name === 'sessions' ? sessions : undefined) } as unknown as Parameters<typeof createNav>[0]
+}
+
 /** A client context with the workspace picker and create seams. */
 function contextWithWorkspaces(options: {
   pickDirectory: () => Promise<string | null>
@@ -95,5 +100,46 @@ describe('openInFileManager', () => {
     await assert.rejects(() => createNav(contextWith(undefined)).openInFileManager('/work/project'), /cannot open local paths/)
     await assert.rejects(() => createNav(contextWith({})).openInFileManager('/work/project'), /cannot open local paths/)
     await assert.rejects(() => createNav(contextWith({ desktopFiles: {} })).openInFileManager('/work/project'), /cannot open local paths/)
+  })
+})
+
+describe('search', () => {
+  it('collects every streamed matches frame and the done frame', async () => {
+    const requests: { request: { readonly query: string }; signal: AbortSignal }[] = []
+    const nav = createNav(contextWithSessions({
+      searchStream: (request: { readonly query: string }, signal: AbortSignal) => (async function* () {
+        requests.push({ request, signal })
+        yield { type: 'matches' as const, items: [{ sessionId: 's1', snippet: 'first' }] }
+        yield { type: 'matches' as const, items: [{ sessionId: 's2', snippet: 'second' }] }
+        yield { type: 'done' as const, hasMore: true }
+      })(),
+    }))
+    const controller = new AbortController()
+    const search = nav.search
+    assert.ok(search)
+    assert.deepEqual(await search('needle', controller.signal), {
+      items: [
+        { sessionId: 's1', snippet: 'first' },
+        { sessionId: 's2', snippet: 'second' },
+      ],
+      hasMore: true,
+    })
+    assert.deepEqual(requests[0]?.request, { query: 'needle' })
+    assert.equal(requests[0]?.signal, controller.signal)
+  })
+
+  it('returns an empty answer without a streaming search face', async () => {
+    const nav = createNav(contextWithSessions({}))
+    assert.deepEqual(await nav.search!('needle', new AbortController().signal), { items: [], hasMore: false })
+  })
+
+  it('propagates a stream failure', async () => {
+    const nav = createNav(contextWithSessions({
+      searchStream: () => (async function* () {
+        yield { type: 'matches' as const, items: [] }
+        throw new Error('search failed')
+      })(),
+    }))
+    await assert.rejects(() => nav.search!('needle', new AbortController().signal), /search failed/)
   })
 })
